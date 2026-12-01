@@ -1,0 +1,4 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Petite fausse note{% endblock %}{% block body %}
+<div class="error-page"><span class="error-code">{{ status|default(500) }}</span><p class="eyebrow">ÇA ARRIVE MÊME AUX MEILLEURS</p><h1>Une petite fausse note<span class="accent-text">.</span></h1><p>{{ message|default('Cette page est momentanément indisponible. Reviens au studio pour continuer.') }}</p><a class="button button-primary" href="/">Retour au studio {{ ui.icon('arrow-right') }}</a></div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Les abonnements{% endblock %}{% block body %}
+<div class="pricing-heading">
+    <p class="eyebrow">UN PEU, BEAUCOUP, PASSIONNÉMENT</p>
+    <h1>Trouve ton rythme<span class="accent-text">.</span></h1>
+    <p>Du premier refrain à la soirée qui dure.<br>Il y a une place pour chaque voix.</p>
+    {% if demo_mode %}<span class="demo-banner">{{ ui.icon('sparkles') }}Mode démo local · aucun paiement, aucune carte bancaire</span>{% endif %}
+</div>
+
+{% if payment_state|default('') == 'annule' %}
+<div class="flash flash-info" role="status" style="max-width:720px;margin:0 auto 32px">
+    {{ ui.icon('info') }}
+    <span>Le paiement a été annulé : aucun montant n’a été débité. Tu peux choisir une formule quand tu le souhaites.</span>
+</div>
+{% endif %}
+
+<div class="pricing-grid">
+{% set offers = [
+    {id:'free',name:'Découverte',tag:'POUR PRENDRE LE MICRO',price:'0',cents:'',text:'Le premier refrain est pour nous.',features:['Accès aux titres Découverte','Paroles synchronisées','Favoris et playlists personnelles','Participation aux soirées']},
+    {id:'plus',name:'Plus',tag:'POUR CHANTER SANS HÉSITER',price:'9',cents:',90',text:'Toutes tes envies, toute la collection.',features:['Tous les titres du catalogue','Tout ce qui est inclus dans Découverte','Transposition de tonalité & tempo','Enchaînement de playlists et plein écran']},
+    {id:'party',name:'Party',tag:'POUR RASSEMBLER LES VOIX',price:'19',cents:',90',text:'Le rendez-vous de toute la bande.',features:['Tout ce qui est inclus dans Plus','Création de soirées privées & QR Code','Régie live de la file d’attente','Une scène commune, chacun son tour']}
+] %}
+{% for offer in offers %}<section class="pricing-card {{ offer.id == 'plus' ? 'pricing-featured' : '' }}">{% if offer.id == 'plus' %}<div class="pricing-ribbon">LE BON TEMPO {{ ui.icon('sparkles') }}</div>{% endif %}<p class="eyebrow">{{ offer.tag }}</p><h2>Karakanou <strong>{{ offer.name }}</strong></h2><p class="plan-description">{{ offer.text }}</p><div class="plan-price">{{ offer.price }}<span>{{ offer.cents }} €</span><small>{{ offer.id == 'free' ? '/ toujours' : '/ mois' }}</small></div><span class="plan-price-caption">{{ offer.id == 'free' ? 'Pour découvrir le studio' : 'Tarif de lancement proposé' }}</span><ul class="feature-list">{% for feature in offer.features %}<li>{{ ui.icon('check') }}{{ feature }}</li>{% endfor %}</ul>
+{% if not app.user %}<a href="/inscription" class="button {{ offer.id == 'plus' ? 'button-primary' : 'button-secondary' }}">{{ offer.id == 'free' ? 'Créer mon compte' : 'Rejoindre la scène' }} {{ ui.icon('arrow-right') }}</a>{% elseif app.user.plan == offer.id %}<button class="button button-current" disabled>{{ ui.icon('check-circle') }}Mon abonnement actuel</button>{% elseif demo_mode %}<form action="/abonnement/demo" method="post"><input type="hidden" name="_token" value="{{ csrf_token('subscription_demo') }}"><input type="hidden" name="plan" value="{{ offer.id }}"><button class="button {{ offer.id == 'plus' ? 'button-primary' : 'button-secondary' }}">{{ offer.id == 'free' ? 'Revenir à Découverte' : 'Tester ' ~ offer.name ~ ' gratuitement' }} {{ ui.icon('arrow-right') }}</button></form>{% elseif app.user.hasStripeCustomer %}<form action="/abonnement/portail" method="post"><input type="hidden" name="_token" value="{{ csrf_token('billing_portal') }}"><button class="button {{ offer.id == 'plus' ? 'button-primary' : 'button-secondary' }}">Gérer ma formule {{ ui.icon('arrow-up-right') }}</button></form>{% elseif offer.id != 'free' %}<form action="/abonnement/checkout" method="post"><input type="hidden" name="_token" value="{{ csrf_token('checkout') }}"><input type="hidden" name="plan" value="{{ offer.id }}"><button class="button {{ offer.id == 'plus' ? 'button-primary' : 'button-secondary' }}">Choisir {{ offer.name }} {{ ui.icon('arrow-right') }}</button></form>{% else %}<a href="/compte" class="button button-secondary">Gérer mon abonnement</a>{% endif %}</section>{% endfor %}
+</div>
+<div class="pricing-reassurance"><span>{{ ui.icon('shield') }}Données protégées</span><span>{{ ui.icon('heart') }}À chacun sa voix</span><span>{{ ui.icon('headphones') }}Depuis ton navigateur</span></div>
+<section class="faq-section"><div><p class="eyebrow">LES PETITES QUESTIONS</p><h2>Avant le premier refrain.</h2></div><div class="faq-list"><details open><summary>Comment fonctionne le mode démo ?{{ ui.icon('plus') }}</summary><p>Le studio local permet de tester les formules et les accès premium sans carte bancaire. Les changements d’abonnement sont simulés et ne créent aucun prélèvement.</p></details><details><summary>Quels morceaux puis-je chanter ?{{ ui.icon('plus') }}</summary><p>Cette version contient des créations originales de démonstration. Chaque titre propose un accompagnement instrumental et des paroles synchronisées. Un futur catalogue commercial nécessitera des contenus et des droits adaptés.</p></details><details><summary>Comment partager une soirée ?{{ ui.icon('plus') }}</summary><p>Crée une salle et partage son code ou son QR Code aux personnes invitées. Chacun se connecte à son compte, choisit son morceau et rejoint la file mise à jour en direct. L’organisateur pilote les passages.</p></details><details><summary>Mon micro est-il enregistré ?{{ ui.icon('plus') }}</summary><p>Non. Le test du micro et le retour casque optionnel fonctionnent exclusivement dans ton navigateur, après ton autorisation. Aucun enregistrement n’est sauvegardé ni envoyé au serveur.</p></details></div></section>
+{% endblock %}

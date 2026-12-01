@@ -1,0 +1,82 @@
+[
+  {
+    "file": "demo-01.wav",
+    "duration": 74,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -16.19,
+    "bytes": 3263444
+  },
+  {
+    "file": "demo-02.wav",
+    "duration": 76,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -15.35,
+    "bytes": 3351644
+  },
+  {
+    "file": "demo-03.wav",
+    "duration": 70,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -15.4,
+    "bytes": 3087044
+  },
+  {
+    "file": "demo-04.wav",
+    "duration": 78,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -16.45,
+    "bytes": 3439844
+  },
+  {
+    "file": "demo-05.wav",
+    "duration": 74,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -15.63,
+    "bytes": 3263444
+  },
+  {
+    "file": "demo-06.wav",
+    "duration": 66,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -16.15,
+    "bytes": 2910644
+  },
+  {
+    "file": "demo-07.wav",
+    "duration": 64,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -14.99,
+    "bytes": 2822444
+  },
+  {
+    "file": "demo-08.wav",
+    "duration": 76,
+    "rate": 22050,
+    "channels": 1,
+    "sample_width": 2,
+    "peak_dbfs": -1.11,
+    "rms_dbfs": -16.61,
+    "bytes": 3351644
+  }
+]

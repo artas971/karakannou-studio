@@ -1,0 +1,16 @@
+parameters:
+    env(TRUSTED_HOSTS): '^(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})$'
+    env(MEDIA_ACCEL_PREFIX): ''
+    app.demo: '%env(bool:APP_DEMO)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            $projectDir: '%kernel.project_dir%'
+            $demoMode: '%app.demo%'
+            $environment: '%kernel.environment%'
+    App\:
+        resource: '../src/'
+        exclude: '../src/{Kernel.php,Security/User.php}'

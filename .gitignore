@@ -1,0 +1,12 @@
+/originals/
+/tools/
+/karakanou-studio/vendor/
+/karakanou-studio/var/*
+!/karakanou-studio/var/.gitkeep
+/karakanou-studio/.env.local
+/karakanou-studio/.env.*.local
+/karakanou-studio/.phpunit.cache/
+/docs/screenshots/
+/ACCES-LOCAL.txt
+/dist/
+*.log

@@ -1,0 +1,189 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}{{ room.name }}{% endblock %}{% block body %}
+<div class="room-topbar">
+    <a href="/soirees" class="back-link">{{ ui.icon('arrow-left') }}Mes soirées</a>
+    <div class="room-topbar-actions">
+        <a href="/soirees/{{ room.code }}/ecran" class="button button-primary button-small">{{ ui.icon('qr') }}Écran TV · QR Géant</a>
+        <a href="/evenement/{{ room.code }}" class="button button-secondary button-small">{{ ui.icon('mic') }}Vue invité</a>
+        {% if is_owner %}
+            <form action="/soirees/{{ room.code }}/supprimer" method="post" data-confirm="Clôturer définitivement la soirée « {{ room.name }} » et sa file d’attente ?">
+                <input type="hidden" name="_token" value="{{ csrf_token('room_delete' ~ room.code) }}">
+                <button class="button button-secondary button-small">{{ ui.icon('trash') }}Clôturer</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="page-heading room-heading">
+    <div>
+        <p class="eyebrow"><span class="status-dot"></span>{{ room.is_local_event|default(1) ? 'SOIRÉE KARAOKÉ LOCALE (QR)' : 'SOIRÉE PRIVÉE' }} {{ is_owner ? '· TU ES AUX COMMANDES' : '' }}</p>
+        <h1>{{ room.name }}<span class="accent-text">.</span></h1>
+        <p>{% if room.event_location|default('') != '' %}{{ room.event_location }} · {% endif %}{{ room.registration_open|default(1) ? 'Inscriptions ouvertes par QR Code' : 'Inscriptions en pause' }}{% if room.event_pin|default('') != '' %} · PIN requis : <strong>{{ room.event_pin }}</strong>{% endif %}.</p>
+    </div>
+    <div class="room-share-box">
+        <div class="share-code">
+            <span>CODE DE SOIRÉE</span>
+            <button type="button" data-copy="{{ room.code }}" aria-label="Copier le code {{ room.code }}"><strong>{{ room.code }}</strong>{{ ui.icon('copy') }}</button>
+        </div>
+        <button type="button" class="button button-secondary button-small" data-share-url="{{ event_url }}" data-share-title="Rejoins la soirée {{ room.name }} sur Karakanou">{{ ui.icon('share') }}Partager lien</button>
+        <details class="qr-popover" open>
+            <summary class="button button-secondary button-small" aria-label="Afficher le QR Code">{{ ui.icon('qr') }}QR Code</summary>
+            <div class="qr-popover-card panel">
+                <div class="qr-svg-frame">{{ qr_svg|raw }}</div>
+                <p>Scanne pour t’inscrire et choisir ton titre</p>
+                <span class="qr-url-caption">{{ event_url }}</span>
+            </div>
+        </details>
+    </div>
+</div>
+
+{% if is_owner and lan_info is defined and (not lan_info.lan_server_active or lan_info.available_bases|length > 1) %}
+<div class="quiet-banner lan-notice">
+    {{ ui.icon('info') }}
+    <div class="lan-notice-body">
+        {% if not lan_info.lan_server_active %}
+            <p><strong>Mode local solo détecté :</strong> pour que les smartphones de tes invités scannent le QR Code en Wi-Fi, lance le studio avec <strong>DEMARRER-SOIREE-LOCALE.cmd</strong> à la racine du projet. {% if lan_info.uses_loopback %}L’URL actuelle pointe vers <code>127.0.0.1</code> (uniquement cet ordinateur).{% endif %}</p>
+        {% endif %}
+        {% if lan_info.available_bases|length > 1 %}
+            <div class="lan-ip-switcher">
+                <span>Adresse réseau du QR Code :</span>
+                {% for base in lan_info.available_bases %}
+                    <a href="/soirees/{{ room.code }}?base={{ base|url_encode }}" class="pill {{ base == lan_info.active_base ? '' : 'pill-muted' }}">{{ base|replace({'http://': '', 'https://': ''}) }}</a>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="room-detail-grid">
+    <section class="panel queue-panel" data-room-live="/soirees/{{ room.code }}/etat" data-room-signature="{{ state_signature }}" data-room-code="{{ room.code }}">
+        <div class="section-heading">
+            <div>
+                <h2>La setlist du soir</h2>
+                <p><span data-queue-count>{{ entries|filter(e => e.status != 'done')|length }}</span> passages actifs · <span data-participant-count>{{ participants|length }}</span> inscrit(s) · <span class="live-indicator" data-live-badge><span class="live-dot"></span>En direct</span></p>
+            </div>
+            <div class="queue-header-actions">
+                {% set active_playing = entries|filter(e => e.status == 'playing')|first %}
+                {% if is_owner and active_playing %}
+                    <a href="/chanter/{{ active_playing.slug }}?soiree={{ room.code }}" class="button button-primary button-small">{{ ui.icon('mic') }}Ouvrir la scène</a>
+                {% endif %}
+                <a href="/soirees/{{ room.code }}" class="icon-button" title="Actualiser la file" aria-label="Actualiser la file" data-room-refresh>{{ ui.icon('restart') }}</a>
+            </div>
+        </div>
+
+        <div data-queue-container>
+        {% if entries %}
+            <ol class="queue-list" data-queue-list>
+                {% for entry in entries %}
+                <li class="queue-item {{ entry.status == 'playing' ? 'is-playing' : '' }} {{ entry.status == 'done' ? 'is-done' : '' }}" data-entry-id="{{ entry.id }}">
+                    <span class="queue-number">
+                        {% if entry.status == 'playing' %}{{ ui.icon('sound') }}{% elseif entry.status == 'done' %}{{ ui.icon('check') }}{% else %}{{ '%02d'|format(loop.index) }}{% endif %}
+                    </span>
+                    <div class="queue-info">
+                        <h3>{{ entry.title }}</h3>
+                        <p>{{ entry.artist }}{% if entry.album|default('') != '' %} · {{ entry.album }}{% endif %} <span>·</span> <strong>{{ entry.requester_name }}</strong>{% if entry.table_label|default('') != '' %} ({{ entry.table_label }}){% endif %}</p>
+                        {% if entry.note is defined and entry.note != '' %}<p class="queue-dedication">« {{ entry.note }} »</p>{% endif %}
+                        {% if entry.status == 'playing' %}<span class="queue-status">AU MICRO</span>{% elseif entry.status == 'done' %}<span class="queue-status">C’ÉTAIT BEAU !</span>{% endif %}
+                    </div>
+                    {% if is_owner %}
+                    <div class="queue-actions">
+                        {% if entry.status == 'playing' %}
+                            <a href="/chanter/{{ entry.slug }}?soiree={{ room.code }}" class="button button-primary button-small" title="Chanter ce titre">{{ ui.icon('mic') }}Chanter</a>
+                        {% endif %}
+                        {% if entry.status == 'waiting' %}
+                            <form action="/soirees/{{ room.code }}/file/{{ entry.id }}" method="post"><input type="hidden" name="_token" value="{{ csrf_token('queue' ~ entry.id) }}"><input type="hidden" name="action" value="up"><button class="icon-button" aria-label="Monter {{ entry.title }}" title="Monter dans la file">{{ ui.icon('arrow-up') }}</button></form>
+                            <form action="/soirees/{{ room.code }}/file/{{ entry.id }}" method="post"><input type="hidden" name="_token" value="{{ csrf_token('queue' ~ entry.id) }}"><input type="hidden" name="action" value="down"><button class="icon-button" aria-label="Descendre {{ entry.title }}" title="Descendre dans la file">{{ ui.icon('arrow-down') }}</button></form>
+                        {% endif %}
+                        <form action="/soirees/{{ room.code }}/file/{{ entry.id }}" method="post"><input type="hidden" name="_token" value="{{ csrf_token('queue' ~ entry.id) }}"><input type="hidden" name="action" value="next"><button class="icon-button" aria-label="Faire passer {{ entry.requester_name }}" title="{{ entry.status == 'playing' ? 'Marquer comme terminé' : 'Mettre au micro' }}">{{ ui.icon(entry.status == 'playing' ? 'check' : 'play') }}</button></form>
+                        <form action="/soirees/{{ room.code }}/file/{{ entry.id }}" method="post"><input type="hidden" name="_token" value="{{ csrf_token('queue' ~ entry.id) }}"><input type="hidden" name="action" value="remove"><button class="icon-button" aria-label="Retirer {{ entry.title }}" title="Retirer de la file">{{ ui.icon('x') }}</button></form>
+                    </div>
+                    {% elseif app.user and entry.user_id == app.user.id and entry.status == 'waiting' %}
+                    <div class="queue-actions">
+                        <form action="/soirees/{{ room.code }}/file/{{ entry.id }}/annuler" method="post">
+                            <input type="hidden" name="_token" value="{{ csrf_token('queue_cancel' ~ entry.id) }}">
+                            <button class="icon-button" aria-label="Retirer ma demande {{ entry.title }}" title="Annuler ma demande">{{ ui.icon('x') }}</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <div class="queue-empty">{{ ui.icon('mic') }}<h3>Qui ouvre le bal ?</h3><p>Partage le QR Code ou ajoute un premier morceau ci-contre.</p></div>
+        {% endif %}
+        </div>
+        <p class="queue-note">{{ ui.icon('info') }}Synchronisation automatique toutes les quelques secondes pendant que l’onglet est ouvert.</p>
+    </section>
+
+    <div class="room-side-column">
+        <aside class="room-request panel">
+            <span class="feature-icon">{{ ui.icon('mic') }}</span>
+            <h2>Ajouter un morceau</h2>
+            <p>Cherche par titre, artiste, album ou style musical pour inscrire un passage.</p>
+            <form action="/soirees/{{ room.code }}/ajouter" method="post" class="stack-form">
+                <input type="hidden" name="_token" value="{{ csrf_token('room_add' ~ room.code) }}">
+                <label for="filter-room-song">Rechercher dans la base</label>
+                <input type="search" id="filter-room-song" class="picker-search" placeholder="Titre, artiste, album, année…" data-select-filter="request-song" autocomplete="off">
+                <label for="request-song">Chanson</label>
+                <select id="request-song" name="song_id" required>
+                    <option value="">Choisir un morceau…</option>
+                    {% for song in songs %}<option value="{{ song.id }}">{{ song.title }} — {{ song.artist }}{% if song.album|default('') != '' %} · {{ song.album }}{% endif %} ({{ song.genre }}{% if song.release_year|default(null) %}, {{ song.release_year }}{% endif %})</option>{% endfor %}
+                </select>
+                {% if is_owner %}
+                <label for="request-singer">Nom du chanteur (facultatif)</label>
+                <input id="request-singer" name="singer_name" maxlength="40" placeholder="Ex : Samira (au comptoir)">
+                {% endif %}
+                <label for="request-note">Dédicace ou note (facultatif)</label>
+                <input id="request-note" name="note" maxlength="120" placeholder="Ex : En duo avec Léa !">
+                <button class="button button-primary">{{ ui.icon('plus') }}Ajouter à la file</button>
+            </form>
+        </aside>
+
+        {% if is_owner %}
+        <details class="panel room-settings-panel">
+            <summary>{{ ui.icon('sliders') }}<span>Réglages de la soirée locale</span>{{ ui.icon('chevron-down') }}</summary>
+            <form action="/soirees/{{ room.code }}/options" method="post" class="stack-form">
+                <input type="hidden" name="_token" value="{{ csrf_token('room_options' ~ room.code) }}">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="is_local_event" value="1" {{ room.is_local_event|default(1) ? 'checked' : '' }}>
+                    <span>Autoriser l’accès QR Code sans compte</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" name="registration_open" value="1" {{ room.registration_open|default(1) ? 'checked' : '' }}>
+                    <span>Inscriptions & demandes de titres ouvertes</span>
+                </label>
+                <label for="opt-location">Lieu / intitulé affiché</label>
+                <input id="opt-location" name="event_location" maxlength="80" value="{{ room.event_location|default('') }}" placeholder="Salon, Terrasse…">
+                <div class="form-two-columns">
+                    <div>
+                        <label for="opt-pin">Code PIN (facultatif)</label>
+                        <input id="opt-pin" name="event_pin" maxlength="12" value="{{ room.event_pin|default('') }}" placeholder="Aucun">
+                    </div>
+                    <div>
+                        <label for="opt-max">Max / invité</label>
+                        <input id="opt-max" name="max_active_per_guest" type="number" min="0" max="10" value="{{ room.max_active_per_guest|default(3) }}">
+                    </div>
+                </div>
+                <button class="button button-secondary button-small">Enregistrer les réglages</button>
+            </form>
+        </details>
+        {% endif %}
+
+        {% if participants|default([]) %}
+        <section class="panel room-participants-panel">
+            <p class="eyebrow">CHANTEURS INSCRITS VIA QR ({{ participants|length }})</p>
+            <div class="participants-chips">
+                {% for guest in participants %}
+                    <span class="participant-chip">
+                        <strong>{{ guest.display_name }}</strong>
+                        {% if guest.table_label != '' %}<span>· {{ guest.table_label }}</span>{% endif %}
+                        <small>{{ guest.active_songs }} active(s)</small>
+                    </span>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

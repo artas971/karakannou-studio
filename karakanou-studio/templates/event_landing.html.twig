@@ -1,0 +1,40 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Rejoindre une soirée locale{% endblock %}
+{% block body %}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">SOIRÉE KARAOKÉ EN LOCAL</p>
+        <h1>Entre dans l’événement<span class="accent-text">.</span></h1>
+        <p>Tu n’as pas pu scanner le QR Code ? Saisis le code affiché sur l’écran pour t’inscrire à la soirée et choisir tes chansons.</p>
+    </div>
+    <span class="large-outline-icon">{{ ui.icon('qr') }}</span>
+</div>
+
+<div class="room-start-grid">
+    <section class="panel room-join">
+        <span class="feature-icon">{{ ui.icon('qr') }}</span>
+        <h2>Saisir le code de soirée</h2>
+        <p>Pas besoin de créer de compte : inscris simplement ton prénom et sélectionne ton morceau dans la base de données.</p>
+        <form action="/evenement" method="get" class="stack-form">
+            <label for="event-code">Code de l’événement</label>
+            <input id="event-code" name="code" value="{{ prefill_code|default('') }}" required minlength="6" maxlength="16" pattern="[A-Za-z0-9]{6,16}" placeholder="Ex : KARA4829" class="code-input" autocomplete="off">
+            <button class="button button-primary">Accéder à la soirée {{ ui.icon('arrow-right') }}</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <span class="feature-icon">{{ ui.icon('mic') }}</span>
+        <h2>Comment ça marche ?</h2>
+        <ol class="event-steps">
+            <li><strong>1. Scanne le QR Code</strong> affiché sur la TV ou l’écran de l’animateur sur le Wi-Fi local.</li>
+            <li><strong>2. Inscris ton nom de scène</strong> en 5 secondes (avec ton numéro de table ou équipe si besoin).</li>
+            <li><strong>3. Parcours le catalogue</strong> par titre, artiste, album ou style et envoie ton morceau dans la file en direct.</li>
+        </ol>
+        {% if app.user %}
+            <a href="/soirees" class="button button-secondary button-small">Organiser ma propre soirée {{ ui.icon('arrow-up-right') }}</a>
+        {% else %}
+            <a href="/connexion" class="button button-secondary button-small">Espace animateur / connexion</a>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

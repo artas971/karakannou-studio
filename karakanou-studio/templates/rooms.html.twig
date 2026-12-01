@@ -1,0 +1,75 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Mes soirées{% endblock %}{% block body %}
+<div class="page-heading"><div><p class="eyebrow">LA SCÈNE SE PARTAGE</p><h1>Les meilleures soirées<br>commencent avec vous<span class="accent-text">.</span></h1><p>Une salle, un QR Code scannable sur le Wi-Fi local, et chacun choisit ses titres depuis son téléphone.</p></div><span class="large-outline-icon">{{ ui.icon('users') }}</span></div>
+<div class="room-start-grid">
+    <section class="panel room-create">
+        <span class="feature-icon">{{ ui.icon('sparkles') }}</span>
+        <h2>C’est toi qui invites.</h2>
+        <p>Crée ta soirée locale, affiche le QR Code sur l’écran et laisse tes invités s’inscrire sans créer de compte.</p>
+        <form action="/soirees" method="post" class="stack-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('room_create') }}">
+            <input type="hidden" name="_with_event_options" value="1">
+            <label for="room-name">Nom de la soirée</label>
+            <input id="room-name" name="name" required minlength="2" maxlength="80" placeholder="Vendredi karaoké à la maison !">
+            <label for="room-location">Lieu ou ambiance (facultatif)</label>
+            <input id="room-location" name="event_location" maxlength="80" placeholder="Salon, Terrasse, Anniversaire…">
+            <label class="checkbox-label">
+                <input type="checkbox" name="is_local_event" value="1" checked>
+                <span>Activer l’inscription libre par QR Code (sans compte utilisateur requis)</span>
+            </label>
+            <details class="room-advanced-options">
+                <summary>Options de régie (PIN, limite par chanteur)</summary>
+                <div class="room-advanced-fields">
+                    <div>
+                        <label for="room-pin">Code PIN invité (facultatif)</label>
+                        <input id="room-pin" name="event_pin" maxlength="12" pattern="[A-Za-z0-9]{4,12}" placeholder="Ex : 2026" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="room-max-guest">Titres actifs max / invité</label>
+                        <select id="room-max-guest" name="max_active_per_guest">
+                            <option value="1">1 titre à la fois</option>
+                            <option value="2">2 titres à la fois</option>
+                            <option value="3" selected>3 titres à la fois (recommandé)</option>
+                            <option value="5">5 titres à la fois</option>
+                            <option value="0">Illimité</option>
+                        </select>
+                    </div>
+                </div>
+            </details>
+            <button class="button button-primary">Créer ma soirée {{ ui.icon('arrow-up-right') }}</button>
+        </form>
+    </section>
+    <section class="panel room-join">
+        <span class="feature-icon">{{ ui.icon('ticket') }}</span>
+        <h2>Tu es sur la liste.</h2>
+        <p>On t’a partagé un code ou un QR Code ? Entre le code pour rejoindre la salle et proposer ton prochain morceau.</p>
+        <form action="/evenement" method="get" class="stack-form">
+            <label for="room-code">Le code de la soirée</label>
+            <input id="room-code" name="code" required maxlength="16" minlength="6" pattern="[A-Za-z0-9]{6,16}" placeholder="Ex : KARA4829" class="code-input" autocomplete="off">
+            <button class="button button-secondary">Rejoindre l’événement {{ ui.icon('arrow-right') }}</button>
+        </form>
+        <p class="form-hint">Ou connecte-toi en tant que membre via <a href="/evenement" class="text-link">l’accueil QR Code</a>.</p>
+    </section>
+</div>
+<section class="section">
+    <div class="section-heading"><div><p class="eyebrow">TES RENDEZ-VOUS MUSICAUX</p><h2>Les salles de soirée</h2></div></div>
+    {% if rooms %}
+        <div class="room-grid">
+        {% for room in rooms %}
+            <a href="/soirees/{{ room.code }}" class="panel room-card">
+                <span class="room-card-icon">{{ ui.icon(room.is_local_event|default(1) ? 'qr' : 'users') }}</span>
+                <span class="pill pill-muted">{{ room.code }}</span>
+                <h3>{{ room.name }}</h3>
+                <p>Avec {{ room.owner_name }}{% if room.event_location|default('') != '' %} · {{ room.event_location }}{% endif %}</p>
+                <div>
+                    <span>{{ room.participant_count|default(0) }} inscrits · {{ room.entry_count }} {{ room.entry_count > 1 ? 'titres' : 'titre' }}</span>
+                    {{ ui.icon('arrow-up-right') }}
+                </div>
+            </a>
+        {% endfor %}
+        </div>
+    {% else %}
+        {{ ui.empty('users', 'Toute une soirée à inventer.', 'Crée ta première salle ou rejoins celle d’un ami avec son QR Code.') }}
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Administration{% endblock %}{% block body %}
+<div class="page-heading"><div><p class="eyebrow">DERRIÈRE LA SCÈNE</p><h1>Le studio de contrôle<span class="accent-text">.</span></h1><p>La collection, les membres et l’activité de Karakanou.</p></div><span class="pill">{{ ui.icon('shield') }}ADMINISTRATEUR</span></div>
+
+<div class="stat-grid">
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('users') }}</span><strong>{{ stats.users }}</strong><span>Membres</span></div>
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('disc') }}</span><strong>{{ stats.songs }}</strong><span>Titres ({{ stats.plays|default(0) }} écoutes)</span></div>
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('sparkles') }}</span><strong>{{ stats.subscriptions }}</strong><span>Abonnements actifs{% if stats.risk_blocked|default(0) > 0 %} · {{ stats.risk_blocked }} à revoir{% endif %}</span></div>
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('mic') }}</span><strong>{{ stats.rooms }}</strong><span>Soirées</span></div>
+</div>
+
+<section class="panel admin-upload">
+    <div class="panel-title"><div><p class="eyebrow">ENRICHIR LA COLLECTION</p><h2>Un nouveau morceau sur scène</h2></div>{{ ui.icon('upload') }}</div>
+    <p class="muted">Ajoute uniquement des contenus dont tu détiens les droits de diffusion. La durée est détectée automatiquement.</p>
+    <form class="stack-form" action="/admin/chansons" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_song') }}">
+        <input type="hidden" name="duration" value="0" data-media-duration>
+        <div class="form-two-columns">
+            <div><label for="song-title">Titre</label><input name="title" id="song-title" minlength="2" maxlength="120" required></div>
+            <div><label for="song-artist">Artiste</label><input name="artist" id="song-artist" minlength="2" maxlength="100" required></div>
+        </div>
+        <div class="form-three-columns">
+            <div><label for="song-album">Album (facultatif)</label><input name="album" id="song-album" maxlength="120" placeholder="Ex : Plein Soleil"></div>
+            <div><label for="song-year">Année (facultatif)</label><input name="release_year" id="song-year" type="number" min="1900" max="2100" placeholder="2025"></div>
+            <div>
+                <label for="song-language">Langue</label>
+                <select name="language" id="song-language">
+                    {% for lang in languages|default(['Français','Créole','Créole & Français','Anglais','Espagnol','Autre']) %}<option value="{{ lang }}">{{ lang }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-three-columns">
+            <div>
+                <label for="song-genre">Genre</label>
+                <select name="genre" id="song-genre" required>
+                    <option value="">Choisir un genre…</option>
+                    {% for genre in genres|default(['Pop','Zouk','Soul','Electro','Rock','Autre']) %}<option value="{{ genre }}">{{ genre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="song-difficulty">Difficulté</label>
+                <select name="difficulty" id="song-difficulty">
+                    {% for diff in difficulties|default(['Facile','Moyen','Difficile']) %}<option value="{{ diff }}">{{ diff }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="song-bpm">Tempo (BPM)</label>
+                <input name="bpm" id="song-bpm" type="number" min="40" max="240" value="104">
+            </div>
+        </div>
+        <div class="form-two-columns">
+            <div>
+                <label for="song-artwork">Pochette visuelle</label>
+                <select name="artwork" id="song-artwork">
+                    {% for idx, cover in covers|default(['/assets/covers/08.svg']) %}
+                        <option value="{{ cover }}" {{ loop.last ? 'selected' : '' }}>Illustration Studio #{{ '%02d'|format(idx + 1) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="song-media">Fichier audio ou vidéo</label>
+                <input name="media" id="song-media" type="file" accept=".mp3,.wav,.mp4,audio/mpeg,audio/wav,video/mp4" required data-media-file>
+                <p class="form-hint" data-media-hint>MP3, WAV ou MP4 · 50 Mo maximum.</p>
+            </div>
+        </div>
+        <label for="song-description">Présentation du morceau</label>
+        <input name="description" id="song-description" maxlength="400" placeholder="Ambiance, conseils d’interprétation ou anecdote…">
+        <label for="song-lyrics">Paroles au format LRC</label>
+        <textarea name="lyrics" id="song-lyrics" rows="6" placeholder="[00:00.00] Première ligne de paroles&#10;[00:08.50] Puis le refrain arrive"></textarea>
+        <p class="form-hint">Une ligne par repère, au format [minutes:secondes.centièmes] texte.</p>
+        <label class="checkbox-label"><input type="checkbox" name="premium" value="1"><span>Réserver ce morceau aux abonnements Plus et Party</span></label>
+        <button class="button button-primary">{{ ui.icon('upload') }}Ajouter au catalogue</button>
+    </form>
+</section>
+
+<section class="section panel">
+    <div class="panel-title"><h2>La collection</h2><span class="muted">{{ songs|length }} titres</span></div>
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>Titre</th><th>Artiste</th><th>Genre · Niveau</th><th>Durée</th><th>Écoutes</th><th>Accès</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+            {% for song in songs %}
+                <tr>
+                    <td>
+                        <strong>{{ song.title }}</strong>
+                        {% if song.album|default('') != '' %}<br><small class="muted">{{ song.album }}{% if song.release_year|default(null) %} ({{ song.release_year }}){% endif %}</small>{% endif %}
+                    </td>
+                    <td>{{ song.artist }}</td>
+                    <td>{{ song.genre }} · {{ song.difficulty }} · {{ song.language|default('Français') }}</td>
+                    <td>{{ (song.duration / 60)|round(0, 'floor') }}:{{ '%02d'|format(song.duration % 60) }}</td>
+                    <td>{{ song.play_count|default(0) }}</td>
+                    <td><span class="pill {{ song.premium ? '' : 'pill-muted' }}">{{ song.premium ? 'PLUS' : 'DÉCOUVERTE' }}</span></td>
+                    <td>
+                        <div class="table-actions">
+                            <a class="icon-button" href="/chanter/{{ song.slug }}" title="Écouter" aria-label="Écouter {{ song.title }}">{{ ui.icon('play') }}</a>
+                            <a class="icon-button" href="/admin/chansons/{{ song.id }}/modifier" title="Modifier" aria-label="Modifier {{ song.title }}">{{ ui.icon('edit') }}</a>
+                            <form action="/admin/chansons/{{ song.id }}/supprimer" method="post" data-confirm="Supprimer définitivement « {{ song.title }} » du catalogue ?">
+                                <input type="hidden" name="_token" value="{{ csrf_token('admin_song_delete' ~ song.id) }}">
+                                <button class="icon-button" title="Supprimer" aria-label="Supprimer {{ song.title }}">{{ ui.icon('trash') }}</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section panel">
+    <div class="panel-title">
+        <h2>Les membres du studio</h2>
+        <form action="/admin" method="get" class="admin-member-search">
+            <label class="sr-only" for="member-search">Chercher un membre</label>
+            <input id="member-search" name="membre" type="search" value="{{ member_query|default('') }}" placeholder="Pseudo ou e-mail…">
+            <button class="button button-secondary button-small">Filtrer</button>
+        </form>
+    </div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>Pseudo</th><th>E-mail</th><th>Formule effective</th><th>Statut</th><th>Inscription</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for user in users %}
+                <tr>
+                    <td><strong>{{ user.display_name }}</strong></td>
+                    <td>{{ user.email }}</td>
+                    <td><span class="pill {{ user.effective_plan == 'free' ? 'pill-muted' : '' }}">{{ user.effective_plan == 'free' ? 'Découverte' : user.effective_plan|capitalize }}</span></td>
+                    <td><span class="pill {{ user.risk_blocked ? '' : 'pill-muted' }}">{{ user.status_label }}</span></td>
+                    <td>{{ user.created_at|date('d/m/Y') }}</td>
+                    <td>
+                        {% if user.risk_blocked %}
+                            <form action="/admin/utilisateurs/{{ user.id }}/debloquer" method="post" data-confirm="Lever le blocage de facturation du compte {{ user.email }} ?">
+                                <input type="hidden" name="_token" value="{{ csrf_token('admin_unblock' ~ user.id) }}">
+                                <button class="button button-secondary button-small">Débloquer</button>
+                            </form>
+                        {% else %}
+                            <span class="muted">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6">Aucun membre trouvé.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

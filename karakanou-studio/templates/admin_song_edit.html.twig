@@ -1,0 +1,79 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Modifier {{ song.title }} · Administration{% endblock %}
+{% block body %}
+<a class="back-link" href="/admin">{{ ui.icon('arrow-left') }}Retour à l’administration</a>
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">ÉDITION DU CATALOGUE</p>
+        <h1>{{ song.title }}<span class="accent-text">.</span></h1>
+        <p>Modifie les métadonnées, les paroles synchronisées ou le fichier média associé.</p>
+    </div>
+    <a class="button button-secondary button-small" href="/chanter/{{ song.slug }}">{{ ui.icon('play') }}Ouvrir dans le lecteur</a>
+</div>
+
+<section class="panel admin-upload">
+    <form class="stack-form" action="/admin/chansons/{{ song.id }}/modifier" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_song_edit' ~ song.id) }}">
+        <div class="form-two-columns">
+            <div><label for="edit-title">Titre</label><input name="title" id="edit-title" value="{{ song.title }}" minlength="2" maxlength="120" required></div>
+            <div><label for="edit-artist">Artiste</label><input name="artist" id="edit-artist" value="{{ song.artist }}" minlength="2" maxlength="100" required></div>
+        </div>
+        <div class="form-three-columns">
+            <div><label for="edit-album">Album</label><input name="album" id="edit-album" value="{{ song.album|default('') }}" maxlength="120"></div>
+            <div><label for="edit-year">Année</label><input name="release_year" id="edit-year" type="number" min="1900" max="2100" value="{{ song.release_year|default('') }}"></div>
+            <div>
+                <label for="edit-language">Langue</label>
+                <select name="language" id="edit-language">
+                    {% for lang in languages|default(['Français','Créole','Créole & Français','Anglais','Espagnol','Autre']) %}<option value="{{ lang }}" {{ song.language|default('Français') == lang ? 'selected' : '' }}>{{ lang }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-three-columns">
+            <div>
+                <label for="edit-genre">Genre</label>
+                <select name="genre" id="edit-genre" required>
+                    {% for genre in genres %}<option value="{{ genre }}" {{ song.genre == genre ? 'selected' : '' }}>{{ genre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="edit-difficulty">Difficulté</label>
+                <select name="difficulty" id="edit-difficulty">
+                    {% for diff in difficulties %}<option value="{{ diff }}" {{ song.difficulty == diff ? 'selected' : '' }}>{{ diff }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="edit-bpm">Tempo (BPM)</label>
+                <input name="bpm" id="edit-bpm" type="number" min="40" max="240" value="{{ song.bpm }}">
+            </div>
+        </div>
+        <div class="form-three-columns">
+            <div>
+                <label for="edit-duration">Durée (secondes)</label>
+                <input name="duration" id="edit-duration" type="number" min="0" max="7200" value="{{ song.duration }}" data-media-duration>
+            </div>
+            <div>
+                <label for="edit-artwork">Pochette</label>
+                <select name="artwork" id="edit-artwork">
+                    {% for idx, cover in covers %}
+                        <option value="{{ cover }}" {{ song.artwork == cover ? 'selected' : '' }}>Illustration Studio #{{ '%02d'|format(idx + 1) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="edit-media">Remplacer le média (facultatif)</label>
+                <input name="media" id="edit-media" type="file" accept=".mp3,.wav,.mp4,audio/mpeg,audio/wav,video/mp4" data-media-file>
+                <p class="form-hint" data-media-hint>Laisse vide pour conserver le fichier actuel ({{ song.media_mime }}).</p>
+            </div>
+        </div>
+        <label for="edit-description">Présentation du morceau</label>
+        <input name="description" id="edit-description" maxlength="400" value="{{ song.description }}">
+        <label for="edit-lyrics">Paroles au format LRC</label>
+        <textarea name="lyrics" id="edit-lyrics" rows="10">{{ lyrics_lrc }}</textarea>
+        <label class="checkbox-label"><input type="checkbox" name="premium" value="1" {{ song.premium ? 'checked' : '' }}><span>Réserver ce morceau aux abonnements Plus et Party</span></label>
+        <div class="form-actions-row">
+            <button class="button button-primary">{{ ui.icon('check') }}Enregistrer les modifications</button>
+            <a href="/admin" class="button button-secondary">Annuler</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

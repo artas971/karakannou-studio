@@ -1,0 +1,103 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Le catalogue{% endblock %}
+{% block body %}
+<div class="page-heading"><div><p class="eyebrow">LA BANDE-SON DE TON MOMENT</p><h1>Trouve ta prochaine chanson<span class="accent-text">.</span></h1><p>Des ambiances pour chaque voix. La prochaine, c’est la tienne.</p></div><span class="large-outline-icon">{{ ui.icon('disc') }}</span></div>
+
+<div class="mood-chips catalogue-chips" role="navigation" aria-label="Raccourcis d’ambiances">
+    <a href="/catalogue{{ query ? '?q=' ~ query|url_encode : '' }}" class="mood-chip {{ genre == '' ? 'active' : '' }}">{{ ui.icon('sparkles') }}Toutes</a>
+    {% for g in genres %}
+        <a href="/catalogue?genre={{ g|url_encode }}{{ query ? '&q=' ~ query|url_encode : '' }}" class="mood-chip {{ genre == g ? 'active' : '' }}">{{ g }}</a>
+    {% endfor %}
+</div>
+
+<form class="catalogue-filters panel" method="get" action="/catalogue" data-auto-submit-filters>
+    <div class="input-with-icon">
+        {{ ui.icon('search') }}
+        <label class="sr-only" for="catalogue-query">Titre, artiste, album ou année</label>
+        <input id="catalogue-query" name="q" type="search" value="{{ query }}" placeholder="Chercher un titre, un artiste, un album, une année…">
+    </div>
+    <div>
+        <label class="sr-only" for="genre">Ambiance musicale</label>
+        <select id="genre" name="genre">
+            <option value="">Toutes les ambiances</option>
+            {% for option in genres %}<option value="{{ option }}" {{ genre == option ? 'selected' : '' }}>{{ option }}</option>{% endfor %}
+        </select>
+    </div>
+    {% if languages|default([])|length > 1 %}
+    <div>
+        <label class="sr-only" for="langue">Langue</label>
+        <select id="langue" name="langue">
+            <option value="">Toutes les langues</option>
+            {% for lang in languages %}<option value="{{ lang }}" {{ language|default('') == lang ? 'selected' : '' }}>{{ lang }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <div>
+        <label class="sr-only" for="difficulte">Difficulté</label>
+        <select id="difficulte" name="difficulte">
+            <option value="">Tout niveau</option>
+            {% for diff in difficulties|default(['Facile','Moyen','Difficile']) %}<option value="{{ diff }}" {{ difficulty|default('') == diff ? 'selected' : '' }}>{{ diff }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label class="sr-only" for="acces">Accès</label>
+        <select id="acces" name="acces">
+            <option value="">Tout accès</option>
+            <option value="free" {{ access|default('') == 'free' ? 'selected' : '' }}>Découverte (gratuit)</option>
+            <option value="premium" {{ access|default('') == 'premium' ? 'selected' : '' }}>Karakanou Plus</option>
+        </select>
+    </div>
+    <div>
+        <label class="sr-only" for="tri">Trier par</label>
+        <select id="tri" name="tri">
+            <option value="id" {{ sort|default('id') == 'id' ? 'selected' : '' }}>Sélection du studio</option>
+            <option value="populaire" {{ sort|default('') == 'populaire' ? 'selected' : '' }}>Les plus chantés</option>
+            <option value="recent" {{ sort|default('') == 'recent' ? 'selected' : '' }}>Ajouts récents</option>
+            <option value="titre" {{ sort|default('') == 'titre' ? 'selected' : '' }}>Titre (A–Z)</option>
+            <option value="artiste" {{ sort|default('') == 'artiste' ? 'selected' : '' }}>Artiste (A–Z)</option>
+            <option value="album" {{ sort|default('') == 'album' ? 'selected' : '' }}>Album (A–Z)</option>
+            <option value="bpm" {{ sort|default('') == 'bpm' ? 'selected' : '' }}>Tempo (BPM)</option>
+            <option value="duree" {{ sort|default('') == 'duree' ? 'selected' : '' }}>Durée</option>
+        </select>
+    </div>
+    <button class="button button-primary">Explorer {{ ui.icon('arrow-right') }}</button>
+</form>
+
+{% set has_filters = query or genre or language|default('') or album|default('') or difficulty|default('') or access|default('') or (sort|default('id') != 'id') %}
+<div class="results-heading">
+    <p>
+        <strong>{{ count }}</strong> {{ count > 1 ? 'titres' : 'titre' }}
+        {% if query %} pour « {{ query }} »{% endif %}
+        {% if genre %} · {{ genre }}{% endif %}
+        {% if language|default('') %} · {{ language }}{% endif %}
+        {% if album|default('') %} · Album « {{ album }} »{% endif %}
+        {% if difficulty|default('') %} · {{ difficulty }}{% endif %}
+        {% if access|default('') == 'free' %} · Découverte{% elseif access|default('') == 'premium' %} · Plus{% endif %}
+    </p>
+    {% if has_filters %}
+        <a href="/catalogue" class="text-link">Effacer les filtres {{ ui.icon('x') }}</a>
+    {% else %}
+        <span class="muted">Collection du studio</span>
+    {% endif %}
+</div>
+
+{% if songs %}
+    <div class="song-grid catalogue-grid">
+        {% for song in songs %}{{ ui.song_card(song, favorite_ids) }}{% endfor %}
+    </div>
+    {% if pages|default(1) > 1 %}
+    <nav class="pagination" aria-label="Pages du catalogue">
+        {% if page > 1 %}
+            <a class="button button-secondary button-small" href="{{ path('app_catalogue', app.request.query.all|merge({page: page - 1})) }}">{{ ui.icon('arrow-left') }}Précédent</a>
+        {% endif %}
+        <span class="pagination-info">Page {{ page }} sur {{ pages }}</span>
+        {% if page < pages %}
+            <a class="button button-secondary button-small" href="{{ path('app_catalogue', app.request.query.all|merge({page: page + 1})) }}">Suivant {{ ui.icon('arrow-right') }}</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+{% else %}
+    {{ ui.empty('search', 'On change de refrain ?', 'Aucun titre ne correspond à ces critères. Essaie un autre mot-clé ou réinitialise les filtres.', '/catalogue', 'Voir tous les titres') }}
+{% endif %}
+<div class="quiet-banner">{{ ui.icon('info') }}<p>Ce studio local contient des compositions de démonstration. Le catalogue commercial pourra accueillir tes contenus autorisés depuis l’administration.</p></div>
+{% endblock %}

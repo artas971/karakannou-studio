@@ -1,0 +1,32 @@
+{% macro icon(name, class = '') %}<svg class="icon {{ class }}" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#{{ name }}"></use></svg>{% endmacro %}
+
+{% macro song_card(song, favorite_ids = []) %}
+{% import _self as ui %}
+<article class="song-card">
+    <a href="/chanter/{{ song.slug }}" class="song-art" aria-label="Chanter {{ song.title }}">
+        <img src="{{ song.artwork }}" alt="" loading="lazy" width="400" height="400">
+        <span class="song-badge">{{ song.premium ? 'PLUS' : 'DÉCOUVERTE' }}</span>
+        <span class="art-play">{{ ui.icon('play') }}</span>
+        <span class="song-duration">{{ (song.duration / 60)|round(0, 'floor') }}:{{ '%02d'|format(song.duration % 60) }}</span>
+    </a>
+    <div class="song-card-info">
+        <div>
+            <a class="song-title" href="/chanter/{{ song.slug }}">{{ song.title }}</a>
+            <p>{{ song.artist }}{% if song.album|default('') != '' %} · <span>{{ song.album }}</span>{% endif %}</p>
+        </div>
+        {% if app.user %}
+        <form action="/favoris/{{ song.id }}" method="post" data-favorite-form>
+            <input type="hidden" name="_token" value="{{ csrf_token('favorite' ~ song.id) }}">
+            <input type="hidden" name="_redirect" value="{{ app.request.requestUri }}">
+            {% set is_fav = song.id in favorite_ids %}
+            <button class="icon-button favorite-button {{ is_fav ? 'is-favorite' : '' }}" data-favorite-btn="{{ song.id }}" data-song-title="{{ song.title }}" title="{{ is_fav ? 'Retirer des favoris' : 'Ajouter aux favoris' }}" aria-label="{{ is_fav ? 'Retirer ' ~ song.title ~ ' des favoris' : 'Ajouter ' ~ song.title ~ ' aux favoris' }}" aria-pressed="{{ is_fav ? 'true' : 'false' }}">{{ ui.icon('heart') }}</button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="song-meta"><span>{{ song.genre }}</span><span class="meta-dot"></span><span>{{ song.difficulty }}</span>{% if song.release_year|default(null) %}<span class="meta-dot"></span><span>{{ song.release_year }}</span>{% endif %}{% if song.bpm is defined and song.bpm > 0 %}<span class="meta-dot"></span><span>{{ song.bpm }} BPM</span>{% endif %}</div>
+</article>
+{% endmacro %}
+
+{% macro empty(icon_name, title, text, href = '', label = '') %}
+{% import _self as ui %}<div class="empty-state"><span class="empty-icon">{{ ui.icon(icon_name) }}</span><h2>{{ title }}</h2><p>{{ text }}</p>{% if href %}<a href="{{ href }}" class="button button-primary">{{ label }} {{ ui.icon('arrow-right') }}</a>{% endif %}</div>
+{% endmacro %}

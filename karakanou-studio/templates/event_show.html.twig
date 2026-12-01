@@ -1,0 +1,213 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}{{ room.name }} · Soirée karaoké{% endblock %}
+{% block body %}
+<div class="event-hero panel">
+    <div>
+        <p class="eyebrow"><span class="live-dot"></span>ÉVÉNEMENT KARAOKÉ EN LOCAL · CODE {{ room.code }}</p>
+        <h1>{{ room.name }}<span class="accent-text">.</span></h1>
+        <p class="event-subtitle">
+            {% if room.event_location|default('') != '' %}{{ room.event_location }} · {% endif %}
+            <span data-participant-count>{{ participants_count }}</span> chanteur(s) inscrit(s) ·
+            {{ room.registration_open|default(1) ? 'Inscriptions et demandes ouvertes' : 'Inscriptions actuellement en pause' }}
+        </p>
+    </div>
+    {% if participant %}
+        <div class="participant-bar">
+            <div>
+                <span class="eyebrow">CHANTEUR INSCRIT</span>
+                <strong>{{ participant.display_name }}</strong>
+                {% if participant.table_label != '' %}<span class="muted">· {{ participant.table_label }}</span>{% endif %}
+            </div>
+            <form action="/evenement/{{ room.code }}/quitter" method="post">
+                <input type="hidden" name="_token" value="{{ csrf_token('event_leave' ~ room.code) }}">
+                <button class="button button-secondary button-small">Changer de nom</button>
+            </form>
+        </div>
+    {% endif %}
+</div>
+
+{% if local_disabled %}
+    <section class="panel event-register-card">
+        <span class="feature-icon">{{ ui.icon('lock') }}</span>
+        <h2>Événement sur invitation privée</h2>
+        <p>L’animateur n’a pas activé l’inscription ouverte par QR Code sur cette salle.</p>
+        <a href="/rejoindre?code={{ room.code }}" class="button button-primary">Rejoindre avec un compte Karakanou</a>
+    </section>
+{% else %}
+
+    {% if not participant %}
+        <div class="event-onboarding-grid">
+            <section class="panel event-register-card">
+                <span class="feature-icon">{{ ui.icon('ticket') }}</span>
+                <h2>1. Inscris-toi à la soirée</h2>
+                <p>Renseigne ton nom pour débloquer la recherche dans la base de chansons et envoyer tes demandes en direct.</p>
+                {% if room.registration_open|default(1) %}
+                    <form action="/evenement/{{ room.code }}/inscription" method="post" class="stack-form">
+                        <input type="hidden" name="_token" value="{{ csrf_token('event_register' ~ room.code) }}">
+                        <label for="ev-name">Ton prénom ou nom de scène</label>
+                        <input id="ev-name" name="display_name" value="{{ prefill_name|default('') }}" required minlength="2" maxlength="40" placeholder="Ex : Camille" autocomplete="name">
+                        <label for="ev-table">Table, équipe ou quartier (facultatif)</label>
+                        <input id="ev-table" name="table_label" maxlength="30" placeholder="Ex : Table 4">
+                        {% if room.event_pin|default('') != '' %}
+                            <label for="ev-pin">Code PIN de la soirée</label>
+                            <input id="ev-pin" name="event_pin" required maxlength="12" placeholder="Demandé par l’animateur" autocomplete="off">
+                        {% endif %}
+                        <button class="button button-primary">Entrer dans la soirée {{ ui.icon('arrow-right') }}</button>
+                    </form>
+                {% else %}
+                    <div class="quiet-banner">{{ ui.icon('info') }}<p>L’animateur a temporairement mis les inscriptions en pause. Tu peux suivre la file d’attente ci-contre.</p></div>
+                {% endif %}
+            </section>
+
+            <section class="panel queue-panel" id="file-soiree" data-room-live="/evenement/{{ room.code }}/etat" data-room-signature="{{ state_signature }}" data-room-code="{{ room.code }}">
+                <div class="section-heading">
+                    <div>
+                        <h2>En ce moment sur scène</h2>
+                        <p><span data-queue-count>{{ entries|filter(e => e.status != 'done')|length }}</span> titre(s) en attente · <span class="live-indicator"><span class="live-dot"></span>En direct</span></p>
+                    </div>
+                </div>
+                <div data-queue-container>
+                {% if entries %}
+                    <ol class="queue-list">
+                        {% for entry in entries %}
+                        <li class="queue-item {{ entry.status == 'playing' ? 'is-playing' : '' }} {{ entry.status == 'done' ? 'is-done' : '' }}">
+                            <span class="queue-number">{% if entry.status == 'playing' %}{{ ui.icon('sound') }}{% elseif entry.status == 'done' %}{{ ui.icon('check') }}{% else %}{{ '%02d'|format(loop.index) }}{% endif %}</span>
+                            <div class="queue-info">
+                                <h3>{{ entry.title }}</h3>
+                                <p>{{ entry.artist }}{% if entry.album|default('') != '' %} · {{ entry.album }}{% endif %} <span>·</span> <strong>{{ entry.requester_name }}</strong></p>
+                                {% if entry.status == 'playing' %}<span class="queue-status">AU MICRO</span>{% elseif entry.status == 'done' %}<span class="queue-status">TERMINÉ</span>{% endif %}
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                {% else %}
+                    <div class="queue-empty">{{ ui.icon('mic') }}<h3>La file est prête</h3><p>Inscris-toi pour choisir le premier morceau.</p></div>
+                {% endif %}
+                </div>
+            </section>
+        </div>
+    {% else %}
+        <div class="event-workspace-grid">
+            <section class="panel song-browser" data-song-browser>
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">CATALOGUE COMPLET DE LA SOIRÉE</p>
+                        <h2>Choisis ta chanson</h2>
+                    </div>
+                    <span class="pill pill-muted" data-browser-count>{{ songs|length }} titres</span>
+                </div>
+
+                <div class="song-browser-toolbar">
+                    <div class="input-with-icon browser-search-wrap">
+                        {{ ui.icon('search') }}
+                        <label class="sr-only" for="browser-search">Rechercher une chanson, un artiste, un album</label>
+                        <input id="browser-search" type="search" placeholder="Titre, artiste, album, genre, année…" data-browser-search autocomplete="off">
+                    </div>
+                    <select aria-label="Filtrer par ambiance" data-browser-genre>
+                        <option value="">Tous les styles</option>
+                        {% for g in genres %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+                    </select>
+                    {% if languages|length > 1 %}
+                    <select aria-label="Filtrer par langue" data-browser-language>
+                        <option value="">Toutes langues</option>
+                        {% for l in languages %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+                    </select>
+                    {% endif %}
+                    <select aria-label="Trier la liste" data-browser-sort>
+                        <option value="title">Titre (A–Z)</option>
+                        <option value="artist">Artiste (A–Z)</option>
+                        <option value="album">Album (A–Z)</option>
+                        <option value="plays">Les plus chantés</option>
+                    </select>
+                    <button type="button" class="button button-secondary button-small" data-browser-reset hidden>{{ ui.icon('x') }}Effacer</button>
+                </div>
+
+                <div class="song-browser-list" data-browser-list>
+                    {% for song in songs %}
+                    {% set search_blob = song.title ~ ' ' ~ song.artist ~ ' ' ~ song.album|default('') ~ ' ' ~ song.genre ~ ' ' ~ song.language|default('') ~ ' ' ~ song.release_year|default('') %}
+                    <article class="song-browser-item"
+                             data-search="{{ search_blob|lower }}"
+                             data-genre="{{ song.genre }}"
+                             data-language="{{ song.language|default('Français') }}"
+                             data-title="{{ song.title|lower }}"
+                             data-artist="{{ song.artist|lower }}"
+                             data-album="{{ song.album|default('zzz')|lower }}"
+                             data-plays="{{ song.play_count|default(0) }}">
+                        <img src="{{ song.artwork }}" alt="" width="56" height="56" loading="lazy">
+                        <div class="song-browser-meta">
+                            <h3>{{ song.title }}</h3>
+                            <p class="song-browser-artist">
+                                <strong>{{ song.artist }}</strong>
+                                {% if song.album|default('') != '' %}
+                                    · Album « {{ song.album }} »{% if song.release_year|default(null) %} ({{ song.release_year }}){% endif %}
+                                {% elseif song.release_year|default(null) %}
+                                    · {{ song.release_year }}
+                                {% endif %}
+                            </p>
+                            <div class="song-browser-tags">
+                                <span class="pill pill-muted">{{ song.genre }}</span>
+                                <span class="pill pill-muted">{{ song.language|default('Français') }}</span>
+                                <span class="pill pill-muted">{{ song.difficulty }}</span>
+                                <span class="song-browser-duration">{{ (song.duration / 60)|round(0, 'floor') }}:{{ '%02d'|format(song.duration % 60) }}</span>
+                            </div>
+                        </div>
+                        <form action="/evenement/{{ room.code }}/demander" method="post" class="song-browser-form" data-event-request-form>
+                            <input type="hidden" name="_token" value="{{ csrf_token('event_request' ~ room.code) }}">
+                            <input type="hidden" name="song_id" value="{{ song.id }}">
+                            <input name="note" maxlength="120" class="song-browser-note" placeholder="Note / duo (facultatif)" aria-label="Note ou dédicace pour {{ song.title }}">
+                            <button class="button button-primary button-small" {{ not room.registration_open|default(1) ? 'disabled' : '' }}>{{ ui.icon('plus') }}Chanter</button>
+                        </form>
+                    </article>
+                    {% endfor %}
+                </div>
+                <div class="empty-state" data-browser-empty hidden>
+                    <span class="empty-icon">{{ ui.icon('search') }}</span>
+                    <h2>Aucun titre trouvé</h2>
+                    <p>Essaie un autre mot-clé (artiste, album ou année) ou réinitialise les filtres.</p>
+                </div>
+            </section>
+
+            <section class="panel queue-panel" id="file-soiree" data-room-live="/evenement/{{ room.code }}/etat" data-room-signature="{{ state_signature }}" data-room-code="{{ room.code }}">
+                <div class="section-heading">
+                    <div>
+                        <h2>La setlist du soir</h2>
+                        <p><span data-queue-count>{{ entries|filter(e => e.status != 'done')|length }}</span> passage(s) actif(s) · <span class="live-indicator"><span class="live-dot"></span>En direct</span></p>
+                    </div>
+                    <a href="/evenement/{{ room.code }}" class="icon-button" title="Actualiser la file" aria-label="Actualiser la file" data-room-refresh>{{ ui.icon('restart') }}</a>
+                </div>
+                {% if room.max_active_per_guest|default(3) > 0 %}
+                    <p class="form-hint">Tu peux avoir jusqu’à {{ room.max_active_per_guest }} demande(s) simultanée(s) en attente.</p>
+                {% endif %}
+                <div data-queue-container>
+                {% if entries %}
+                    <ol class="queue-list">
+                        {% for entry in entries %}
+                        {% set is_mine = (entry.participant_id|default(0) == participant.id) %}
+                        <li class="queue-item {{ entry.status == 'playing' ? 'is-playing' : '' }} {{ entry.status == 'done' ? 'is-done' : '' }}">
+                            <span class="queue-number">{% if entry.status == 'playing' %}{{ ui.icon('sound') }}{% elseif entry.status == 'done' %}{{ ui.icon('check') }}{% else %}{{ '%02d'|format(loop.index) }}{% endif %}</span>
+                            <div class="queue-info">
+                                <h3>{{ entry.title }}{% if is_mine %} <span class="pill mine-pill">C’EST TOI</span>{% endif %}</h3>
+                                <p>{{ entry.artist }}{% if entry.album|default('') != '' %} · {{ entry.album }}{% endif %} <span>·</span> <strong>{{ entry.requester_name }}</strong>{% if entry.table_label|default('') != '' %} ({{ entry.table_label }}){% endif %}</p>
+                                {% if entry.note is defined and entry.note != '' %}<p class="queue-dedication">« {{ entry.note }} »</p>{% endif %}
+                                {% if entry.status == 'playing' %}<span class="queue-status">AU MICRO</span>{% elseif entry.status == 'done' %}<span class="queue-status">TERMINÉ</span>{% endif %}
+                            </div>
+                            {% if is_mine and entry.status == 'waiting' %}
+                                <div class="queue-actions">
+                                    <form action="/evenement/{{ room.code }}/file/{{ entry.id }}/annuler" method="post">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('event_cancel' ~ entry.id) }}">
+                                        <button class="icon-button" aria-label="Annuler ma demande {{ entry.title }}" title="Retirer de la file">{{ ui.icon('x') }}</button>
+                                    </form>
+                                </div>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ol>
+                {% else %}
+                    <div class="queue-empty">{{ ui.icon('mic') }}<h3>La scène est libre</h3><p>Sélectionne le premier titre dans la liste.</p></div>
+                {% endif %}
+                </div>
+            </section>
+        </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

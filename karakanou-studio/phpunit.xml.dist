@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd"
+         bootstrap="tests/bootstrap.php" colors="true" cacheDirectory="var/test-phpunit"
+         failOnWarning="true" failOnRisky="true">
+    <php>
+        <server name="KERNEL_CLASS" value="App\Kernel" force="true"/>
+        <server name="APP_ENV" value="test" force="true"/>
+        <server name="APP_DEBUG" value="0" force="true"/>
+        <server name="APP_SECRET" value="karakanou-isolated-test-secret-never-use-in-production" force="true"/>
+        <server name="APP_DEMO" value="1" force="true"/>
+        <server name="DATABASE_PATH" value="var/test.sqlite" force="true"/>
+    </php>
+    <testsuites>
+        <testsuite name="Karakanou"><directory>tests</directory></testsuite>
+    </testsuites>
+    <source><include><directory>src</directory></include></source>
+</phpunit>

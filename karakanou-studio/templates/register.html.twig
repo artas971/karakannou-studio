@@ -1,0 +1,39 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Rejoins la scène{% endblock %}{% block body %}
+<div class="auth-layout">
+    <section class="auth-art">
+        <span class="eyebrow">LA PROCHAINE VOIX, C’EST TOI</span>
+        <h1>Pas besoin<br>d’être une<br>rockstar<span>.</span></h1>
+        <p>Juste l’envie de prendre le micro.<br>On s’occupe du reste.</p>
+        <img src="/assets/stage.svg" alt="Micro et ondes musicales" width="540" height="510">
+        <span class="auth-art-footer">CHAQUE VOIX A SA PLACE.</span>
+    </section>
+    <section class="auth-form-panel">
+        <span class="feature-icon">{{ ui.icon('sparkles') }}</span>
+        <h2>Fais comme chez toi.</h2>
+        <p class="auth-intro">Ton compte gratuit, et la scène est à toi.</p>
+        {% if errors %}<div class="form-error" role="alert">{{ ui.icon('info') }}<ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+        <form action="/inscription" method="post" class="stack-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('register') }}">
+            <label for="register-name">Ton pseudo de scène</label>
+            <input id="register-name" name="display_name" value="{{ values.display_name|default('') }}" required minlength="2" maxlength="60" autocomplete="nickname" placeholder="Comment t’appelle-t-on ?">
+            <label for="register-email">Adresse e-mail</label>
+            <input id="register-email" name="email" type="email" value="{{ values.email|default('') }}" required maxlength="180" autocomplete="email" placeholder="toi@exemple.fr">
+            <label for="register-password">Ton mot de passe</label>
+            <div class="password-field">
+                <input id="register-password" name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="password-help">
+                <button class="icon-button" type="button" aria-label="Afficher le mot de passe" data-password-toggle="register-password">{{ ui.icon('eye') }}</button>
+            </div>
+            <p id="password-help" class="form-hint">Au moins 12 caractères. Choisis une phrase rien qu’à toi.</p>
+            <label for="register-confirm">Confirme ton mot de passe</label>
+            <div class="password-field">
+                <input id="register-confirm" name="password_confirm" type="password" required minlength="12" maxlength="72" autocomplete="new-password">
+                <button class="icon-button" type="button" aria-label="Afficher la confirmation du mot de passe" data-password-toggle="register-confirm">{{ ui.icon('eye') }}</button>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" name="terms" value="1" required><span>J’ai lu les <a href="/informations" target="_blank" rel="noopener">informations d’utilisation et de confidentialité</a>.</span></label>
+            <button class="button button-primary">Créer mon compte gratuit {{ ui.icon('arrow-right') }}</button>
+        </form>
+        <p class="auth-switch">Déjà dans la bande ? <a href="/connexion">Connecte-toi</a></p>
+    </section>
+</div>
+{% endblock %}

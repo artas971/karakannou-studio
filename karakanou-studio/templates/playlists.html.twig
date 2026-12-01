@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Mes playlists{% endblock %}{% block body %}
+<div class="page-heading"><div><p class="eyebrow">TA BANDE-SON, TES RÈGLES</p><h1>Chaque moment a sa playlist<span class="accent-text">.</span></h1><p>Le warm-up du vendredi. Le dernier refrain. À toi de composer.</p></div><span class="large-outline-icon">{{ ui.icon('playlist') }}</span></div>
+<form action="/playlists" method="post" class="panel inline-create"><input type="hidden" name="_token" value="{{ csrf_token('playlist_create') }}"><label for="playlist-name">Une nouvelle envie ?</label><input id="playlist-name" name="name" maxlength="80" minlength="2" required placeholder="Le nom de ta prochaine playlist"><button class="button button-primary">{{ ui.icon('plus') }}Créer la playlist</button></form>
+
+{% for playlist in playlists %}
+<section class="playlist-panel panel">
+    <div class="playlist-heading">
+        <span class="playlist-visual">{{ ui.icon('playlist') }}</span>
+        <div>
+            <p class="eyebrow">TA COLLECTION</p>
+            <h2>{{ playlist.name }}</h2>
+            <p>{{ playlist.songs|length }} {{ playlist.songs|length > 1 ? 'titres' : 'titre' }}</p>
+        </div>
+        <div class="playlist-heading-actions push-right">
+            {% if playlist.songs %}
+                <a href="/chanter/{{ playlist.songs[0].slug }}?playlist={{ playlist.id }}" class="button button-primary button-small">{{ ui.icon('play') }}Tout chanter</a>
+            {% endif %}
+            <form action="/playlists/{{ playlist.id }}/supprimer" method="post" data-confirm="Supprimer la playlist « {{ playlist.name }} » ? Les morceaux du catalogue seront conservés.">
+                <input type="hidden" name="_token" value="{{ csrf_token('playlist_delete' ~ playlist.id) }}">
+                <button class="icon-button" title="Supprimer la playlist" aria-label="Supprimer {{ playlist.name }}">{{ ui.icon('trash') }}</button>
+            </form>
+        </div>
+    </div>
+    {% if playlist.songs %}
+    <div class="track-list">
+        {% for song in playlist.songs %}
+        <div class="track-row">
+            <span class="track-number">{{ '%02d'|format(loop.index) }}</span>
+            <img src="{{ song.artwork }}" width="46" height="46" alt="">
+            <div class="track-title">
+                <a href="/chanter/{{ song.slug }}?playlist={{ playlist.id }}">{{ song.title }}</a>
+                <span>{{ song.artist }}</span>
+            </div>
+            <span class="track-genre">{{ song.genre }}</span>
+            <span class="track-time">{{ (song.duration / 60)|round(0, 'floor') }}:{{ '%02d'|format(song.duration % 60) }}</span>
+            <a href="/chanter/{{ song.slug }}?playlist={{ playlist.id }}" class="icon-button play-small" aria-label="Chanter {{ song.title }}">{{ ui.icon('play') }}</a>
+            <form action="/playlists/{{ playlist.id }}/retirer/{{ song.id }}" method="post">
+                <input type="hidden" name="_token" value="{{ csrf_token('playlist' ~ playlist.id) }}">
+                <button class="icon-button" aria-label="Retirer {{ song.title }} de la playlist" title="Retirer de la playlist">{{ ui.icon('x') }}</button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="playlist-empty">Ta scène est prête. Ajoute le premier morceau ci-dessous.</p>
+    {% endif %}
+    <form action="/playlists/{{ playlist.id }}/ajouter" method="post" class="playlist-add">
+        <input type="hidden" name="_token" value="{{ csrf_token('playlist' ~ playlist.id) }}">
+        <div class="picker-filter-group">
+            <label class="sr-only" for="filter-playlist-{{ playlist.id }}">Filtrer les morceaux</label>
+            <input type="search" id="filter-playlist-{{ playlist.id }}" class="picker-search" placeholder="Filtrer par titre ou artiste…" data-select-filter="song-{{ playlist.id }}" autocomplete="off">
+            <label class="sr-only" for="song-{{ playlist.id }}">Morceau à ajouter à {{ playlist.name }}</label>
+            <select name="song_id" id="song-{{ playlist.id }}" required>
+                <option value="">Choisir un morceau…</option>
+                {% for song in songs %}<option value="{{ song.id }}">{{ song.title }} — {{ song.artist }} ({{ song.genre }} · {{ song.premium ? 'Plus' : 'Découverte' }})</option>{% endfor %}
+            </select>
+        </div>
+        <button class="button button-secondary button-small">{{ ui.icon('plus') }}Ajouter</button>
+    </form>
+</section>
+{% else %}
+{{ ui.empty('playlist', 'Il manque juste ta sélection.', 'Crée ta première playlist ci-dessus, puis ajoute les morceaux qui te donnent envie de chanter.') }}
+{% endfor %}
+{% endblock %}

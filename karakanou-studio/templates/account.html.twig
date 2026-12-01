@@ -1,0 +1,118 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Mon compte{% endblock %}{% block body %}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">COULISSES PERSONNELLES</p>
+        <h1>Salut, {{ app.user.displayName }}<span class="accent-text">.</span></h1>
+        <p>Ton compte, tes préférences, ton prochain grand moment.</p>
+    </div>
+    <form action="/deconnexion" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+        <button class="button button-secondary button-small">{{ ui.icon('log-out') }}Me déconnecter</button>
+    </form>
+</div>
+
+{% if payment_state|default('') == 'en-cours' %}
+<div class="flash flash-info" role="status">
+    {{ ui.icon('sparkles') }}
+    <span>Retour de paiement reçu ! Si ta formule n’est pas encore affichée ci-dessous, la confirmation sécurisée Stripe arrive dans quelques secondes. <a href="/compte" class="text-link" style="margin-left:8px">Actualiser {{ ui.icon('restart') }}</a></span>
+</div>
+{% endif %}
+
+<div class="stat-grid">
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('heart') }}</span><strong>{{ stats.favorites }}</strong><span>Coups de cœur</span></div>
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('playlist') }}</span><strong>{{ stats.playlists }}</strong><span>Playlists créées</span></div>
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('users') }}</span><strong>{{ stats.rooms }}</strong><span>Soirées</span></div>
+    <div class="stat-card"><span class="feature-icon">{{ ui.icon('disc') }}</span><strong>{{ stats.songs }}</strong><span>Écoutes</span></div>
+</div>
+
+<div class="account-grid">
+    <section class="panel">
+        <div class="panel-title"><h2>Le nom sur l’affiche</h2>{{ ui.icon('user') }}</div>
+        <form class="stack-form" action="/compte" method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('profile') }}">
+            <label for="display-name">Ton pseudo</label>
+            <input id="display-name" name="display_name" value="{{ app.user.displayName }}" minlength="2" maxlength="60" required autocomplete="nickname">
+            <label for="account-email">Ton adresse e-mail</label>
+            <input id="account-email" type="email" value="{{ app.user.email }}" disabled>
+            <p class="form-hint">L’adresse e-mail identifie ton compte.</p>
+            <button class="button button-primary">Enregistrer les changements {{ ui.icon('check') }}</button>
+        </form>
+    </section>
+
+    <section class="panel subscription-panel">
+        <span class="feature-icon">{{ ui.icon('sparkles') }}</span>
+        <p class="eyebrow">TON ACCÈS AU STUDIO</p>
+        <h2>Karakanou {{ app.user.plan == 'free' ? 'Découverte' : (app.user.plan == 'party' ? 'Party' : 'Plus') }}</h2>
+        <p>{{ app.user.plan == 'free' ? 'L’envie de chanter commence ici. Et si tu explorais toute la collection ?' : 'La collection est ouverte. Choisis ton prochain titre et profite de ton moment.' }}</p>
+        {% if app.user.riskBlocked %}
+            <div class="subscription-notice">{{ ui.icon('info') }}Facturation en attente de revue suite à un remboursement ou litige.</div>
+        {% elseif demo_mode %}
+            <div class="subscription-notice">{{ ui.icon('info') }}Abonnement de démonstration. Aucun prélèvement.</div>
+        {% elseif app.user.subscriptionUntil and app.user.plan != 'free' %}
+            <div class="subscription-notice">{{ ui.icon('check-circle') }}Période en cours jusqu’au {{ app.user.subscriptionUntil|date('d/m/Y') }}.</div>
+        {% endif %}
+        <a class="button button-secondary" href="/abonnements">Voir les formules {{ ui.icon('arrow-right') }}</a>
+        {% if not demo_mode and app.user.hasStripeCustomer %}
+            <form action="/abonnement/portail" method="post">
+                <input type="hidden" name="_token" value="{{ csrf_token('billing_portal') }}">
+                <button class="text-link">Gérer la facturation {{ ui.icon('arrow-up-right') }}</button>
+            </form>
+        {% endif %}
+    </section>
+
+    <section class="panel password-panel">
+        <div class="panel-title"><h2>La clé des coulisses</h2>{{ ui.icon('shield') }}</div>
+        <form class="stack-form" action="/compte/mot-de-passe" method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('password') }}">
+            <label for="current-password">Mot de passe actuel</label>
+            <div class="password-field">
+                <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+                <button class="icon-button" type="button" aria-label="Afficher le mot de passe actuel" data-password-toggle="current-password">{{ ui.icon('eye') }}</button>
+            </div>
+            <div class="form-two-columns">
+                <div>
+                    <label for="new-password">Nouveau mot de passe</label>
+                    <div class="password-field">
+                        <input id="new-password" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required>
+                        <button class="icon-button" type="button" aria-label="Afficher le nouveau mot de passe" data-password-toggle="new-password">{{ ui.icon('eye') }}</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="confirm-password">Confirme le nouveau mot de passe</label>
+                    <div class="password-field">
+                        <input id="confirm-password" name="password_confirm" type="password" minlength="12" maxlength="72" autocomplete="new-password" required>
+                        <button class="icon-button" type="button" aria-label="Afficher la confirmation" data-password-toggle="confirm-password">{{ ui.icon('eye') }}</button>
+                    </div>
+                </div>
+            </div>
+            <p class="form-hint">Au moins 12 caractères. Une phrase unique est facile à retenir.</p>
+            <button class="button button-secondary">Mettre à jour mon mot de passe {{ ui.icon('lock') }}</button>
+        </form>
+    </section>
+
+    <section class="panel privacy-panel">
+        <div class="panel-title"><h2>Mes données & confidentialité</h2>{{ ui.icon('download') }}</div>
+        <div class="privacy-grid">
+            <div>
+                <h3>Exporter mes données</h3>
+                <p class="muted">Télécharge une copie JSON de ton profil, tes favoris, tes playlists, tes soirées et ton historique d’écoutes.</p>
+                <form action="/compte/export" method="post">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account_export') }}">
+                    <button class="button button-secondary button-small">{{ ui.icon('download') }}Télécharger mes données (.json)</button>
+                </form>
+            </div>
+            <div class="danger-zone">
+                <h3>Supprimer mon compte</h3>
+                <p class="muted">Supprime définitivement ton compte, tes playlists, tes favoris et tes soirées hébergées.</p>
+                <form action="/compte/supprimer" method="post" class="stack-form" data-confirm="Supprimer définitivement ton compte Karakanou et toutes tes playlists ? Cette action est irréversible.">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account_delete') }}">
+                    <label for="delete-password">Confirme avec ton mot de passe actuel</label>
+                    <input id="delete-password" name="current_password" type="password" required autocomplete="current-password" placeholder="Mot de passe actuel">
+                    <button class="button button-danger button-small">{{ ui.icon('trash') }}Supprimer mon compte</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

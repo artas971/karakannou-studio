@@ -1,0 +1,38 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    default_locale: fr
+    csrf_protection: true
+    session:
+        cookie_secure: auto
+        cookie_httponly: true
+        cookie_samesite: lax
+        name: karakanou_session
+        storage_factory_id: session.storage.factory.native
+    http_method_override: false
+    handle_all_throwables: true
+    php_errors:
+        log: true
+    trusted_hosts: ['%env(TRUSTED_HOSTS)%']
+    rate_limiter:
+        registration:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+        write:
+            policy: sliding_window
+            limit: 40
+            interval: '1 minute'
+        room_join:
+            policy: sliding_window
+            limit: 15
+            interval: '5 minutes'
+        sensitive_account:
+            policy: sliding_window
+            limit: 6
+            interval: '15 minutes'
+
+when@test:
+    framework:
+        test: true
+        session:
+            storage_factory_id: session.storage.factory.mock_file

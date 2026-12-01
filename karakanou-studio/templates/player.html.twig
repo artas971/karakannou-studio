@@ -1,0 +1,173 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}{{ song.title }} — À toi de chanter{% endblock %}
+{% block body %}
+<div class="player-topbar">
+    <a class="back-link" href="{{ queue_context ? queue_context.back_url : '/catalogue' }}">{{ ui.icon('arrow-left') }}{{ queue_context ? 'Retour à « ' ~ queue_context.label ~ ' »' : 'Retour au catalogue' }}</a>
+    {% if queue_context %}
+    <div class="queue-stage-bar" data-queue-bar {% if queue_context.next_url %}data-next-url="{{ queue_context.next_url }}" data-next-title="{{ queue_context.next_title }}"{% endif %}>
+        <span class="pill">{{ queue_context.type == 'room' ? 'SOIRÉE EN COURS' : 'PLAYLIST' }} · {{ queue_context.label }}</span>
+        {% if queue_context.next_url %}
+            <span class="queue-next-info">À suivre : <strong>{{ queue_context.next_title }}</strong>{% if queue_context.next_subtitle %} ({{ queue_context.next_subtitle }}){% endif %}</span>
+            <label class="autoplay-toggle"><input type="checkbox" checked data-autoplay-next><span>Enchaîner</span></label>
+            {% if queue_context.type == 'room' and queue_context.is_owner and queue_context.next_entry_id %}
+                <form action="/soirees/{{ queue_context.room_code }}/file/{{ queue_context.next_entry_id }}" method="post" class="inline-form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('queue' ~ queue_context.next_entry_id) }}">
+                    <input type="hidden" name="action" value="next">
+                    <input type="hidden" name="_play_redirect" value="1">
+                    <button class="button button-primary button-small">{{ ui.icon('mic') }}Chanteur suivant</button>
+                </form>
+            {% else %}
+                <a href="{{ queue_context.next_url }}" class="button button-secondary button-small">Suivant {{ ui.icon('arrow-right') }}</a>
+            {% endif %}
+        {% else %}
+            <span class="queue-next-info muted">Dernier titre de la sélection</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="player-heading">
+    <img src="{{ song.artwork }}" alt="" width="76" height="76">
+    <div>
+        <p class="eyebrow">{{ song.genre }} · {{ song.difficulty }} · {{ song.bpm }} BPM</p>
+        <h1>{{ song.title }}</h1>
+        <p>{{ song.artist }}</p>
+    </div>
+    <div class="player-heading-actions">
+        {% if app.user %}
+            <form action="/favoris/{{ song.id }}" method="post" data-favorite-form>
+                <input type="hidden" name="_token" value="{{ csrf_token('favorite' ~ song.id) }}">
+                <input type="hidden" name="_redirect" value="{{ app.request.requestUri }}">
+                <button class="icon-button {{ favorite ? 'is-favorite' : '' }}" data-favorite-btn="{{ song.id }}" data-song-title="{{ song.title }}" title="{{ favorite ? 'Retirer des favoris' : 'Ajouter aux favoris' }}" aria-label="{{ favorite ? 'Retirer des favoris' : 'Ajouter aux favoris' }}" aria-pressed="{{ favorite ? 'true' : 'false' }}">{{ ui.icon('heart') }}</button>
+            </form>
+            {% if user_playlists|default([]) %}
+                <details class="playlist-quick-menu">
+                    <summary class="button button-secondary button-small" aria-label="Ajouter à une playlist">{{ ui.icon('playlist') }}<span>+ Playlist</span></summary>
+                    <div class="playlist-quick-popover panel">
+                        <p class="eyebrow">AJOUTER À UNE PLAYLIST</p>
+                        {% for pl in user_playlists %}
+                            <form action="/playlists/{{ pl.id }}/ajouter" method="post" data-playlist-quick-form>
+                                <input type="hidden" name="_token" value="{{ csrf_token('playlist' ~ pl.id) }}">
+                                <input type="hidden" name="song_id" value="{{ song.id }}">
+                                <input type="hidden" name="_redirect" value="{{ app.request.requestUri }}">
+                                <button type="submit" class="playlist-quick-item {{ pl.has_song ? 'is-added' : '' }}">
+                                    <span>{{ pl.name }}</span>
+                                    {{ ui.icon(pl.has_song ? 'check' : 'plus') }}
+                                </button>
+                            </form>
+                        {% endfor %}
+                    </div>
+                </details>
+            {% endif %}
+        {% endif %}
+        <span class="pill">{{ song.premium ? 'KARAKANOU PLUS' : 'DÉCOUVERTE' }}</span>
+    </div>
+</div>
+
+{% if can_play %}
+{% set is_video = song.media_mime|default('audio/wav') starts with 'video/' %}
+<section class="karaoke-stage {{ is_video ? 'has-video' : '' }}" data-player data-lyrics="{{ lyrics|json_encode|e('html_attr') }}" data-title="{{ song.title }}" {% if app.user %}data-track-url="/compte/ecoutes/{{ song.id }}" data-track-token="{{ csrf_token('play' ~ song.id) }}"{% endif %}>
+    <div class="stage-topline">
+        <span class="stage-label"><span class="live-dot"></span>TON MOMENT COMMENCE ICI</span>
+        <div class="stage-actions">
+            <span class="stage-shortcuts" title="Raccourcis clavier : Espace (Lecture/Pause), Flèches gauche/droite (±5s), M (Muet), F (Plein écran)">Espace · ←/→ · F</span>
+            <button type="button" class="icon-button" aria-label="Agrandir les paroles" aria-pressed="false" title="Agrandir les paroles" data-lyrics-size>{{ ui.icon('type') }}</button>
+            <button type="button" class="icon-button" aria-label="Passer en plein écran" title="Plein écran (F)" data-fullscreen>{{ ui.icon('expand') }}</button>
+        </div>
+    </div>
+    <div class="lyric-display" aria-live="off">
+        {% if is_video %}
+            <video data-audio preload="metadata" src="{{ media_url }}" class="karaoke-video" playsinline></video>
+            <div class="video-scrim" aria-hidden="true"></div>
+        {% else %}
+            <audio data-audio preload="metadata" src="{{ media_url }}"></audio>
+            <div class="stage-orbit stage-orbit-one"></div>
+            <div class="stage-orbit stage-orbit-two"></div>
+        {% endif %}
+        <div class="vocal-countdown" data-vocal-countdown hidden>Départ dans <strong data-vocal-countdown-num>3</strong>…</div>
+        <p class="lyric-previous" data-lyric-previous>Installe-toi. Respire.</p>
+        <p class="lyric-current" data-lyric-current>À toi de jouer<span class="accent-text">.</span></p>
+        <div class="lyric-progress" aria-hidden="true"><span data-lyric-progress></span></div>
+        <p class="lyric-next" data-lyric-next>Appuie sur lecture ou Espace pour entrer en scène.</p>
+        <div class="next-track-banner" data-next-banner hidden></div>
+        <div class="stage-equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="player-controls">
+        <div class="seek-row">
+            <span data-current-time>0:00</span>
+            <label class="sr-only" for="song-progress">Position dans le morceau</label>
+            <input type="range" id="song-progress" min="0" max="{{ song.duration > 0 ? song.duration : 100 }}" step="0.05" value="0" data-seek>
+            <span data-duration>{{ (song.duration / 60)|round(0, 'floor') }}:{{ '%02d'|format(song.duration % 60) }}</span>
+        </div>
+        <div class="transport-row">
+            <div class="transport-detail">{{ ui.icon('headphones') }}<span>{{ is_video ? 'Clip & paroles synchronisées' : 'Accompagnement instrumental' }}</span></div>
+            <div class="transport">
+                <button type="button" class="icon-button" aria-label="Revenir au début" title="Recommencer (R)" data-restart>{{ ui.icon('restart') }}</button>
+                <button type="button" class="play-button" aria-label="Lancer le morceau" data-play><span data-play-icon>{{ ui.icon('play') }}</span><span data-pause-icon hidden>{{ ui.icon('pause') }}</span></button>
+                <button type="button" class="icon-button" aria-label="Activer la répétition" aria-pressed="false" title="Répéter le morceau (L)" data-loop>{{ ui.icon('repeat') }}</button>
+            </div>
+            <div class="volume-control">
+                <button type="button" class="icon-button" aria-label="Couper le son" title="Couper le son (M)" data-mute><span data-vol-on>{{ ui.icon('volume') }}</span><span data-vol-off hidden>{{ ui.icon('volume-x') }}</span></button>
+                <label class="sr-only" for="song-volume">Volume</label>
+                <input id="song-volume" type="range" min="0" max="1" step="0.05" value="0.8" data-volume>
+            </div>
+        </div>
+        <p class="player-error" role="alert" data-player-error hidden></p>
+    </div>
+</section>
+
+<div class="player-tools">
+    <div class="player-tool">
+        <label for="playback-speed">{{ ui.icon('speed') }}Tempo</label>
+        <select id="playback-speed" data-speed>
+            <option value="0.75">0,75× · Tranquille</option>
+            <option value="0.9">0,9× · Un peu plus doux</option>
+            <option value="1" selected>1× · Tempo original</option>
+            <option value="1.1">1,1× · On accélère</option>
+            <option value="1.25">1,25× · Plein d’énergie</option>
+        </select>
+    </div>
+    <div class="player-tool">
+        <label for="playback-pitch">{{ ui.icon('sliders') }}Tonalité</label>
+        <select id="playback-pitch" data-pitch>
+            <option value="-4">-4 demi-tons · Plus grave</option>
+            <option value="-3">-3 demi-tons</option>
+            <option value="-2">-2 demi-tons</option>
+            <option value="-1">-1 demi-ton</option>
+            <option value="0" selected>0 · Tonalité originale</option>
+            <option value="1">+1 demi-ton</option>
+            <option value="2">+2 demi-tons</option>
+            <option value="3">+3 demi-tons</option>
+            <option value="4">+4 demi-tons · Plus aigu</option>
+        </select>
+    </div>
+    <div class="player-tool microphone-tool">
+        <button type="button" class="button button-secondary" data-mic aria-pressed="false">{{ ui.icon('mic') }}Tester mon micro</button>
+        <div class="mic-meter" aria-hidden="true"><span data-mic-level></span></div>
+        <label class="mic-monitor-label" title="Active un retour voix avec légère réverbération scène (utilise impérativement des écouteurs pour éviter l’écho)">
+            <input type="checkbox" data-mic-monitor>
+            <span>Retour casque + réverb</span>
+        </label>
+        <span class="mic-status" data-mic-status>Le son reste sur ton appareil.</span>
+    </div>
+</div>
+
+<details class="lyrics-sheet panel">
+    <summary>{{ ui.icon('text') }}Toutes les paroles (clique sur une ligne pour t’y rendre) {{ ui.icon('chevron-down') }}</summary>
+    <div class="lyrics-sheet-content">
+        {% for line in lyrics %}
+            {% set line_sec = line.time|round(0, 'floor') %}
+            <button type="button" class="lyric-jump" data-seek-to="{{ line.time }}" data-lyric-item="{{ loop.index0 }}">
+                <span>{{ (line_sec / 60)|round(0, 'floor') }}:{{ '%02d'|format(line_sec % 60) }}</span>
+                <em>{{ line.text }}</em>
+            </button>
+        {% else %}
+            <p>Ce titre est instrumental : improvise, c’est ta scène.</p>
+        {% endfor %}
+    </div>
+</details>
+{% else %}
+<section class="locked-stage"><img src="{{ song.artwork }}" alt="" width="160" height="160"><span class="lock-emblem">{{ ui.icon('lock') }}</span><p class="eyebrow">UN NOUVEAU MORCEAU T’ATTEND</p><h2>Ce titre fait partie<br>de Karakanou Plus<span class="accent-text">.</span></h2><p>Ouvre les portes de toute la collection et trouve ta prochaine chanson préférée.</p><a class="button button-primary" href="{{ app.user ? '/abonnements' : '/inscription' }}">{{ app.user ? 'Découvrir les abonnements' : 'Créer mon compte' }} {{ ui.icon('arrow-right') }}</a>{% if demo_mode %}<small>En local, teste un abonnement sans carte et sans prélèvement.</small>{% endif %}</section>
+{% endif %}
+<div class="song-about"><div><p class="eyebrow">DERRIÈRE LE MORCEAU</p><p>{{ song.description }}</p></div><span class="pill pill-muted">STUDIO KARAKANOU</span></div>
+{% endblock %}

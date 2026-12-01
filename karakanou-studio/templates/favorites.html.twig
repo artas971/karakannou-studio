@@ -1,0 +1,5 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Mes favoris{% endblock %}{% block body %}
+<div class="page-heading"><div><p class="eyebrow">LES TITRES QUI TE RESSEMBLENT</p><h1>En plein cœur<span class="accent-text">.</span></h1><p>Tes coups de cœur, toujours à portée de voix.</p></div><span class="large-outline-icon">{{ ui.icon('heart') }}</span></div>
+{% if songs %}<div class="results-heading"><p><strong>{{ songs|length }}</strong> {{ songs|length > 1 ? 'coups de cœur' : 'coup de cœur' }}</p><a href="/catalogue" class="text-link">Trouver d’autres titres {{ ui.icon('arrow-right') }}</a></div><div class="song-grid catalogue-grid">{% for song in songs %}{{ ui.song_card(song, songs|map(s => s.id)) }}{% endfor %}</div>{% else %}{{ ui.empty('heart', 'Le début d’une belle collection.', 'Clique sur le cœur d’un morceau pour le retrouver ici. On parie que tu vas vite en trouver un ?', '/catalogue', 'Trouver mon premier favori') }}{% endif %}
+{% endblock %}

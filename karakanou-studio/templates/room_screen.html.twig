@@ -1,0 +1,66 @@
+{% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
+{% block title %}Écran Soirée · {{ room.name }}{% endblock %}
+{% block body %}
+<div class="room-topbar">
+    <a href="/soirees/{{ room.code }}" class="back-link">{{ ui.icon('arrow-left') }}Retour à la régie</a>
+    <div class="room-topbar-actions">
+        <button type="button" class="button button-secondary button-small" data-fullscreen-target="#tv-stage">{{ ui.icon('expand') }}Plein écran TV</button>
+        <a href="/evenement/{{ room.code }}" class="button button-secondary button-small">{{ ui.icon('mic') }}Ouvrir la vue invité</a>
+    </div>
+</div>
+
+<section id="tv-stage" class="tv-screen-grid" data-room-live="/soirees/{{ room.code }}/etat" data-room-signature="{{ state_signature }}" data-room-code="{{ room.code }}">
+    <div class="panel tv-qr-card">
+        <p class="eyebrow"><span class="live-dot"></span>SOIRÉE KARAOKÉ EN LOCAL</p>
+        <h1>{{ room.name }}<span class="accent-text">.</span></h1>
+        {% if room.event_location|default('') != '' %}<p class="tv-location">{{ room.event_location }}</p>{% endif %}
+        <div class="qr-svg-frame qr-svg-large">{{ qr_svg|raw }}</div>
+        <p class="tv-qr-cta">Scanne le QR Code avec ton téléphone pour t’inscrire et choisir ta chanson !</p>
+        <div class="tv-code-badges">
+            <span class="pill">CODE : <strong>{{ room.code }}</strong></span>
+            {% if room.event_pin|default('') != '' %}<span class="pill pill-muted">PIN : <strong>{{ room.event_pin }}</strong></span>{% endif %}
+        </div>
+        <p class="tv-event-url">{{ event_url }}</p>
+        <div class="tv-counters">
+            <span><strong data-participant-count>{{ participants|length }}</strong> inscrit(s)</span>
+            <span><strong data-queue-count>{{ entries|filter(e => e.status != 'done')|length }}</strong> passage(s) en file</span>
+        </div>
+    </div>
+
+    <div class="panel queue-panel tv-queue-panel">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">EN DIRECT</p>
+                <h2>Ordre de passage</h2>
+            </div>
+            <div class="queue-header-actions">
+                {% set active_playing = entries|filter(e => e.status == 'playing')|first %}
+                {% if is_owner and active_playing %}
+                    <a href="/chanter/{{ active_playing.slug }}?soiree={{ room.code }}" class="button button-primary button-small">{{ ui.icon('play') }}Chanter maintenant</a>
+                {% endif %}
+            </div>
+        </div>
+        <div data-queue-container>
+        {% if entries %}
+            <ol class="queue-list">
+                {% for entry in entries %}
+                <li class="queue-item {{ entry.status == 'playing' ? 'is-playing' : '' }} {{ entry.status == 'done' ? 'is-done' : '' }}">
+                    <span class="queue-number">
+                        {% if entry.status == 'playing' %}{{ ui.icon('sound') }}{% elseif entry.status == 'done' %}{{ ui.icon('check') }}{% else %}{{ '%02d'|format(loop.index) }}{% endif %}
+                    </span>
+                    <div class="queue-info">
+                        <h3>{{ entry.title }}</h3>
+                        <p>{{ entry.artist }}{% if entry.album|default('') != '' %} · {{ entry.album }}{% endif %} <span>·</span> <strong>{{ entry.requester_name }}</strong>{% if entry.table_label|default('') != '' %} ({{ entry.table_label }}){% endif %}</p>
+                        {% if entry.note is defined and entry.note != '' %}<p class="queue-dedication">« {{ entry.note }} »</p>{% endif %}
+                        {% if entry.status == 'playing' %}<span class="queue-status">AU MICRO</span>{% elseif entry.status == 'done' %}<span class="queue-status">TERMINÉ</span>{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <div class="queue-empty">{{ ui.icon('mic') }}<h3>La scène vous attend</h3><p>Scannez le QR Code pour ouvrir le bal.</p></div>
+        {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

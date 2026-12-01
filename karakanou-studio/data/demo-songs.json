@@ -1,0 +1,482 @@
+[
+  {
+    "id": 1,
+    "slug": "nuit-electrique",
+    "title": "Nuit électrique",
+    "genre": "Electro",
+    "album": "Néon & Minuit",
+    "release_year": 2025,
+    "language": "Français",
+    "duration": 74,
+    "bpm": 104,
+    "difficulty": "Facile",
+    "premium": false,
+    "color": "#b7a3ff",
+    "description": "Des synthés doux, une basse ronde et une nuit à inventer ensemble.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/01.svg",
+    "media_file": "demo-01.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "La ville s'allume à chacun de nos pas"
+      },
+      {
+        "time": 10.2,
+        "text": "Un éclat de lune accompagne nos voix"
+      },
+      {
+        "time": 16.4,
+        "text": "On laisse derrière nous le bruit de la journée"
+      },
+      {
+        "time": 22.6,
+        "text": "Ce soir, on a le temps de recommencer"
+      },
+      {
+        "time": 28.8,
+        "text": "Nuit électrique, emmène-moi plus loin"
+      },
+      {
+        "time": 35.0,
+        "text": "Nos cœurs en musique dessinent le chemin"
+      },
+      {
+        "time": 41.2,
+        "text": "Les étoiles dansent au-dessus des toits"
+      },
+      {
+        "time": 47.4,
+        "text": "Et chaque lumière ressemble un peu à toi"
+      },
+      {
+        "time": 53.6,
+        "text": "Nuit électrique, on garde ce refrain"
+      },
+      {
+        "time": 59.8,
+        "text": "Pour faire de demain un nouveau matin"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "slug": "sous-les-etoiles",
+    "title": "Sous les étoiles",
+    "genre": "Zouk",
+    "album": "Archipel Corail",
+    "release_year": 2024,
+    "language": "Français",
+    "duration": 76,
+    "bpm": 94,
+    "difficulty": "Facile",
+    "premium": false,
+    "color": "#ffb98e",
+    "description": "Un balancement chaleureux et un refrain pour les soirées au grand air.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/02.svg",
+    "media_file": "demo-02.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "Le vent nous raconte des histoires de mer"
+      },
+      {
+        "time": 10.4,
+        "text": "Tes mains dans les miennes, on oublie l'hiver"
+      },
+      {
+        "time": 16.8,
+        "text": "La nuit se balance au rythme de nos pas"
+      },
+      {
+        "time": 23.2,
+        "text": "Il suffit d'un sourire pour rester là"
+      },
+      {
+        "time": 29.6,
+        "text": "Sous les étoiles, on chante doucement"
+      },
+      {
+        "time": 36.0,
+        "text": "Un air qui voyage et revient avec le vent"
+      },
+      {
+        "time": 42.4,
+        "text": "La plage est un monde où le temps ralentit"
+      },
+      {
+        "time": 48.8,
+        "text": "Nos voix se répondent et le ciel nous sourit"
+      },
+      {
+        "time": 55.2,
+        "text": "Sous les étoiles, encore un petit moment"
+      },
+      {
+        "time": 61.6,
+        "text": "On garde cette danse au milieu des vivants"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "slug": "les-jours-dores",
+    "title": "Les jours dorés",
+    "genre": "Pop",
+    "album": "Plein Soleil",
+    "release_year": 2025,
+    "language": "Français",
+    "duration": 70,
+    "bpm": 108,
+    "difficulty": "Facile",
+    "premium": true,
+    "color": "#ffc85e",
+    "description": "Une pop lumineuse pour réveiller la voix et ouvrir les fenêtres.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/03.svg",
+    "media_file": "demo-03.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "J'ouvre la fenêtre et le monde est nouveau"
+      },
+      {
+        "time": 9.8,
+        "text": "Le soleil me souffle quelques mots tout chauds"
+      },
+      {
+        "time": 15.6,
+        "text": "J'ai mis dans ma poche un morceau de ciel"
+      },
+      {
+        "time": 21.4,
+        "text": "Pour voir la couleur des choses essentielles"
+      },
+      {
+        "time": 27.2,
+        "text": "Les jours dorés, on les fait à deux"
+      },
+      {
+        "time": 33.0,
+        "text": "Un pas de côté, un éclat dans les yeux"
+      },
+      {
+        "time": 38.8,
+        "text": "On n'a pas besoin de courir plus vite"
+      },
+      {
+        "time": 44.6,
+        "text": "Quand chaque seconde est une belle invite"
+      },
+      {
+        "time": 50.4,
+        "text": "Les jours dorés nous attendent au coin"
+      },
+      {
+        "time": 56.2,
+        "text": "Chantons leur lumière jusqu'au lendemain"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "slug": "a-contretemps",
+    "title": "À contretemps",
+    "genre": "Soul",
+    "album": "Velours d’Hiver",
+    "release_year": 2023,
+    "language": "Français",
+    "duration": 78,
+    "bpm": 86,
+    "difficulty": "Intermédiaire",
+    "premium": true,
+    "color": "#a7b8ff",
+    "description": "Un piano feutré, un groove tranquille et de la place pour ta voix.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/04.svg",
+    "media_file": "demo-04.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "J'ai souvent marché au rythme des horloges"
+      },
+      {
+        "time": 10.6,
+        "text": "Mais mon cœur préférait les chemins de traverse"
+      },
+      {
+        "time": 17.2,
+        "text": "Aujourd'hui je prends le temps d'une pause"
+      },
+      {
+        "time": 23.8,
+        "text": "Et j'écoute enfin la pluie qui nous berce"
+      },
+      {
+        "time": 30.4,
+        "text": "À contretemps, je retrouve ma mesure"
+      },
+      {
+        "time": 37.0,
+        "text": "Un souffle plus lent, une chanson plus sûre"
+      },
+      {
+        "time": 43.6,
+        "text": "Il y a des silences qui savent nous parler"
+      },
+      {
+        "time": 50.2,
+        "text": "Et des petits riens qu'on peut fredonner"
+      },
+      {
+        "time": 56.8,
+        "text": "À contretemps, je suis là simplement"
+      },
+      {
+        "time": 63.4,
+        "text": "Je donne ma voix au présent"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "slug": "bleu-lagon",
+    "title": "Bleu lagon",
+    "genre": "Zouk",
+    "album": "Archipel Corail",
+    "release_year": 2024,
+    "language": "Créole & Français",
+    "duration": 74,
+    "bpm": 98,
+    "difficulty": "Intermédiaire",
+    "premium": true,
+    "color": "#72d3c9",
+    "description": "Une escapade en cadence, entre accords turquoise et percussions légères.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/05.svg",
+    "media_file": "demo-05.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "Un petit bateau s'éloigne du rivage"
+      },
+      {
+        "time": 10.2,
+        "text": "J'emporte ton rire pour tout bagage"
+      },
+      {
+        "time": 16.4,
+        "text": "Les nuages dessinent des îles au loin"
+      },
+      {
+        "time": 22.6,
+        "text": "Nos chansons se croisent et se donnent la main"
+      },
+      {
+        "time": 28.8,
+        "text": "Bleu lagon, laisse tourner la terre"
+      },
+      {
+        "time": 35.0,
+        "text": "Bleu lagon, nos voix traversent l'air"
+      },
+      {
+        "time": 41.2,
+        "text": "Le courant emporte les mots trop lourds"
+      },
+      {
+        "time": 47.4,
+        "text": "Il ne nous reste que le goût du jour"
+      },
+      {
+        "time": 53.6,
+        "text": "Bleu lagon, la lumière nous ressemble"
+      },
+      {
+        "time": 59.8,
+        "text": "Bleu lagon, tant que l'on chante ensemble"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "slug": "on-danse-encore",
+    "title": "On danse encore",
+    "genre": "Pop",
+    "album": "Plein Soleil",
+    "release_year": 2026,
+    "language": "Français",
+    "duration": 66,
+    "bpm": 118,
+    "difficulty": "Facile",
+    "premium": true,
+    "color": "#f49ac2",
+    "description": "Des accords rebondissants et un refrain qui met tout le monde debout.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/06.svg",
+    "media_file": "demo-06.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "On pousse les chaises et la soirée commence"
+      },
+      {
+        "time": 9.4,
+        "text": "Une petite étincelle et tout reprend du sens"
+      },
+      {
+        "time": 14.8,
+        "text": "Pas besoin de savoir où poser les pieds"
+      },
+      {
+        "time": 20.2,
+        "text": "Il suffit de sourire et de se laisser porter"
+      },
+      {
+        "time": 25.6,
+        "text": "On danse encore, on chante un peu plus fort"
+      },
+      {
+        "time": 31.0,
+        "text": "La musique nous rassemble et nous emporte"
+      },
+      {
+        "time": 36.4,
+        "text": "Les soucis attendront derrière la porte"
+      },
+      {
+        "time": 41.8,
+        "text": "Ce soir, c'est la joie qui donne les notes"
+      },
+      {
+        "time": 47.2,
+        "text": "On danse encore, tout près de l'aurore"
+      },
+      {
+        "time": 52.6,
+        "text": "Un dernier refrain et puis un autre encore"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "slug": "minuit-solaire",
+    "title": "Minuit solaire",
+    "genre": "Electro",
+    "album": "Néon & Minuit",
+    "release_year": 2026,
+    "language": "Français",
+    "duration": 64,
+    "bpm": 120,
+    "difficulty": "Intermédiaire",
+    "premium": true,
+    "color": "#d3f087",
+    "description": "Un petit voyage électronique aux arpèges clairs et au rythme étoilé.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/07.svg",
+    "media_file": "demo-07.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "Minuit s'étire sur la ligne d'horizon"
+      },
+      {
+        "time": 9.2,
+        "text": "Nos ombres se suivent au son des vibrations"
+      },
+      {
+        "time": 14.4,
+        "text": "Le ciel a gardé un reflet de lumière"
+      },
+      {
+        "time": 19.6,
+        "text": "Pour éclairer la route et nos rêves de travers"
+      },
+      {
+        "time": 24.8,
+        "text": "Minuit solaire, nos yeux sont grands ouverts"
+      },
+      {
+        "time": 30.0,
+        "text": "Un nouveau départ dans chaque courant d'air"
+      },
+      {
+        "time": 35.2,
+        "text": "On change de couleur sans changer de voix"
+      },
+      {
+        "time": 40.4,
+        "text": "La nuit devient le jour quand tu chantes avec moi"
+      },
+      {
+        "time": 45.6,
+        "text": "Minuit solaire, le monde peut attendre"
+      },
+      {
+        "time": 50.8,
+        "text": "Il nous reste un refrain à faire entendre"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "slug": "echo-de-nos-voix",
+    "title": "L’écho de nos voix",
+    "genre": "Soul",
+    "album": "Velours d’Hiver",
+    "release_year": 2023,
+    "language": "Français",
+    "duration": 76,
+    "bpm": 92,
+    "difficulty": "Intermédiaire",
+    "premium": true,
+    "color": "#baa5d9",
+    "description": "Des harmonies veloutées pour finir la soirée sur une note de douceur.",
+    "artist": "Studio Karakanou",
+    "artwork": "/assets/covers/08.svg",
+    "media_file": "demo-08.wav",
+    "lyrics": [
+      {
+        "time": 4.0,
+        "text": "J'ai gardé dans un coin de ma mémoire"
+      },
+      {
+        "time": 10.4,
+        "text": "Le son de nos rires au milieu du soir"
+      },
+      {
+        "time": 16.8,
+        "text": "Même quand la distance dessine des détours"
+      },
+      {
+        "time": 23.2,
+        "text": "Une simple chanson nous ramène au jour"
+      },
+      {
+        "time": 29.6,
+        "text": "L'écho de nos voix ne se perd pas"
+      },
+      {
+        "time": 36.0,
+        "text": "Il trouve un chemin et revient vers toi"
+      },
+      {
+        "time": 42.4,
+        "text": "Les saisons passent, les couleurs s'en vont"
+      },
+      {
+        "time": 48.8,
+        "text": "Mais il reste toujours le cœur d'une chanson"
+      },
+      {
+        "time": 55.2,
+        "text": "L'écho de nos voix fait danser le temps"
+      },
+      {
+        "time": 61.6,
+        "text": "Et nous garde ensemble, tout simplement"
+      }
+    ]
+  }
+]

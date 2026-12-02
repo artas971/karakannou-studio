@@ -23,5 +23,5 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Nettoyage du cache interrompu.' }
     & $phpBinary bin/console app:setup --demo
     if ($LASTEXITCODE -ne 0) { throw 'Initialisation de la base interrompue.' }
-    Write-Host 'Karakanou est pret. Double-cliquez sur DEMARRER.cmd.' -ForegroundColor Green
+    Write-Host 'KarakAnnou est pret. Double-cliquez sur DEMARRER.cmd.' -ForegroundColor Green
 } finally { Pop-Location; $env:COMPOSER_CACHE_DIR = $previousComposerCache }

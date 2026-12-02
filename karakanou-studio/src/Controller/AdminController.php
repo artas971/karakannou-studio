@@ -300,7 +300,7 @@ final class AdminController extends AbstractController
         }
         $description = mb_substr(trim($request->request->getString('description')), 0, 400);
         if ($description === '') {
-            $description = 'Titre ajouté par l’équipe Karakanou.';
+            $description = 'Titre ajouté par l’équipe KarakAnnou.';
         }
 
         if (mb_strlen($title) < 2 || mb_strlen($title) > 120 || mb_strlen($artist) < 2 || mb_strlen($artist) > 100 || !in_array($genre, SongRepository::GENRES, true)) {

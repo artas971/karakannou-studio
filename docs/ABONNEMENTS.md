@@ -1,4 +1,4 @@
-# Abonnements Karakanou Studio
+# Abonnements KarakAnnou Studio
 
 ## Tester immédiatement en local
 
@@ -18,7 +18,7 @@ Les données de carte restent dans l’interface hébergée de Stripe. Le serveu
 
 Une sandbox est un environnement Stripe de test, séparé des paiements réels. Utiliser une sandbox dédiée au développement local, puis une autre pour la CI si nécessaire.
 
-1. Dans cette sandbox, créer un Product **Karakanou Plus** et un Product **Karakanou Party**, chacun avec son Price récurrent. Les montants et la périodicité doivent correspondre aux offres affichées sur le site. Les deux identifiants de Price doivent être distincts.
+1. Dans cette sandbox, créer un Product **KarakAnnou Plus** et un Product **KarakAnnou Party**, chacun avec son Price récurrent. Les montants et la périodicité doivent correspondre aux offres affichées sur le site. Les deux identifiants de Price doivent être distincts.
 2. Activer le portail client Stripe et configurer les possibilités d’annulation et de changement de formule entre ces deux produits. La facturation et les éventuels proratas restent régis par cette configuration.
 3. Créer une clé API **restreinte** adaptée aux seules opérations nécessaires. Le code utilise Customers en écriture, Checkout Sessions en lecture/écriture, Customer Portal Sessions en écriture, et Subscriptions, Invoices, Invoice Payments et Charges en lecture. Valider les permissions dans les journaux sandbox et ne pas donner un accès global par facilité.
 4. Placer la configuration dans `karakanou-studio/.env.local`, exclu du versionnement, ou dans les variables d’environnement. Ne jamais copier les secrets présents dans les projets d’origine.

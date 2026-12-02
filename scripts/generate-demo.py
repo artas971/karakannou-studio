@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the original Karakanou demo catalogue; Python standard library only.
+"""Generate the original KarakAnnou demo catalogue; Python standard library only.
 
 No network access, external recordings, samples or third-party melodies are used.
 WAV files are intentionally stored outside the public web directory.
@@ -210,7 +210,7 @@ def render(song: dict, destination: Path) -> dict:
 def catalogue_record(song: dict) -> dict:
     public_keys = ['id', 'slug', 'title', 'genre', 'duration', 'bpm', 'difficulty', 'premium', 'color', 'description']
     record = {key: song[key] for key in public_keys}
-    record.update(artist='Studio Karakanou', artwork=f"/assets/covers/{song['id']:02d}.svg",
+    record.update(artist='Studio KarakAnnou', artwork=f"/assets/covers/{song['id']:02d}.svg",
                   media_file=f"demo-{song['id']:02d}.wav")
     # Lyrics start after the instrumental introduction and leave an outro.
     step = (song['duration'] - 12) / len(song['lines'])

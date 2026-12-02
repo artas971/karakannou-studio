@@ -60,7 +60,7 @@
                 </details>
             {% endif %}
         {% endif %}
-        <span class="pill">{{ song.premium ? 'KARAKANOU PLUS' : 'DÉCOUVERTE' }}</span>
+        <span class="pill">{{ song.premium ? 'KARAKANNOU PLUS' : 'DÉCOUVERTE' }}</span>
     </div>
 </div>
 
@@ -167,7 +167,7 @@
     </div>
 </details>
 {% else %}
-<section class="locked-stage"><img src="{{ song.artwork }}" alt="" width="160" height="160"><span class="lock-emblem">{{ ui.icon('lock') }}</span><p class="eyebrow">UN NOUVEAU MORCEAU T’ATTEND</p><h2>Ce titre fait partie<br>de Karakanou Plus<span class="accent-text">.</span></h2><p>Ouvre les portes de toute la collection et trouve ta prochaine chanson préférée.</p><a class="button button-primary" href="{{ app.user ? '/abonnements' : '/inscription' }}">{{ app.user ? 'Découvrir les abonnements' : 'Créer mon compte' }} {{ ui.icon('arrow-right') }}</a>{% if demo_mode %}<small>En local, teste un abonnement sans carte et sans prélèvement.</small>{% endif %}</section>
+<section class="locked-stage"><img src="{{ song.artwork }}" alt="" width="160" height="160"><span class="lock-emblem">{{ ui.icon('lock') }}</span><p class="eyebrow">UN NOUVEAU MORCEAU T’ATTEND</p><h2>Ce titre fait partie<br>de KarakAnnou Plus<span class="accent-text">.</span></h2><p>Ouvre les portes de toute la collection et trouve ta prochaine chanson préférée.</p><a class="button button-primary" href="{{ app.user ? '/abonnements' : '/inscription' }}">{{ app.user ? 'Découvrir les abonnements' : 'Créer mon compte' }} {{ ui.icon('arrow-right') }}</a>{% if demo_mode %}<small>En local, teste un abonnement sans carte et sans prélèvement.</small>{% endif %}</section>
 {% endif %}
-<div class="song-about"><div><p class="eyebrow">DERRIÈRE LE MORCEAU</p><p>{{ song.description }}</p></div><span class="pill pill-muted">STUDIO KARAKANOU</span></div>
+<div class="song-about"><div><p class="eyebrow">DERRIÈRE LE MORCEAU</p><p>{{ song.description }}</p></div><span class="pill pill-muted">STUDIO KARAKANNOU</span></div>
 {% endblock %}

@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Karakanou'),
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'KarakAnnou'),
     [switch]$SilentTest,
     [int]$TestPort = 8000
 )
@@ -16,21 +16,21 @@ if (-not (Test-Path -LiteralPath $payloadZip)) {
 }
 
 Write-Host '=======================================================' -ForegroundColor Cyan
-Write-Host '  Installation de Karakanou Studio (Version 1.0)       ' -ForegroundColor Cyan
+Write-Host '  Installation de KarakAnnou Studio (Version 1.0)       ' -ForegroundColor Cyan
 Write-Host '=======================================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host "Dossier d'installation : $InstallDir" -ForegroundColor Gray
 
-# Stop any running Karakanou server in the target folder before updating files
+# Stop any running KarakAnnou server in the target folder before updating files
 $stopScript = Join-Path $InstallDir 'scripts\stop-local.ps1'
 if (Test-Path -LiteralPath $stopScript) {
-    Write-Host 'Arret d''une instance precedente de Karakanou...' -ForegroundColor Yellow
+    Write-Host 'Arret d''une instance precedente de KarakAnnou...' -ForegroundColor Yellow
     try { & $stopScript } catch { }
 }
 
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 
-Write-Host '1/4 - Copie des fichiers de Karakanou (veuillez patienter)...' -ForegroundColor White
+Write-Host '1/4 - Copie des fichiers de KarakAnnou (veuillez patienter)...' -ForegroundColor White
 $preserveRelative = @(
     'ACCES-LOCAL.txt',
     'karakanou-studio/.env.local',
@@ -42,8 +42,8 @@ try {
     foreach ($entry in $zip.Entries) {
         $relPath = $entry.FullName.Replace('\', '/')
         # Strip optional leading "Karakanou/" folder inside zip
-        if ($relPath.StartsWith('Karakanou/')) {
-            $relPath = $relPath.Substring('Karakanou/'.Length)
+        if ($relPath.StartsWith('KarakAnnou/')) {
+            $relPath = $relPath.Substring('KarakAnnou/'.Length)
         }
         if ([string]::IsNullOrWhiteSpace($relPath)) { continue }
 
@@ -126,14 +126,14 @@ if (-not $SilentTest) {
     Write-Host '3/4 - Creation des raccourcis sur le Bureau...' -ForegroundColor White
     $shell = New-Object -ComObject WScript.Shell
     $desktop = [Environment]::GetFolderPath('Desktop')
-    $startMenuDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'Karakanou'
+    $startMenuDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'KarakAnnou'
     New-Item -ItemType Directory -Path $startMenuDir -Force | Out-Null
 
     $shortcuts = @(
-        @{ Name = 'Karakanou.lnk'; Target = (Join-Path $InstallDir 'DEMARRER.cmd'); Desc = 'Ouvrir Karakanou Studio dans le navigateur'; Icon = 'shell32.dll,137' },
-        @{ Name = 'Karakanou - Soiree QR Code.lnk'; Target = (Join-Path $InstallDir 'DEMARRER-SOIREE-LOCALE.cmd'); Desc = 'Demarrer Karakanou en mode Soiree Locale Wi-Fi avec QR Code'; Icon = 'shell32.dll,13' },
-        @{ Name = 'Karakanou - Mes Identifiants.lnk'; Target = (Join-Path $InstallDir 'ACCES-LOCAL.txt'); Desc = 'Afficher mes identifiants de test Karakanou'; Icon = 'shell32.dll,70' },
-        @{ Name = 'Karakanou - Arreter.lnk'; Target = (Join-Path $InstallDir 'ARRETER.cmd'); Desc = 'Arreter le serveur local Karakanou'; Icon = 'shell32.dll,27' }
+        @{ Name = 'KarakAnnou.lnk'; Target = (Join-Path $InstallDir 'DEMARRER.cmd'); Desc = 'Ouvrir KarakAnnou Studio dans le navigateur'; Icon = 'shell32.dll,137' },
+        @{ Name = 'KarakAnnou - Soiree QR Code.lnk'; Target = (Join-Path $InstallDir 'DEMARRER-SOIREE-LOCALE.cmd'); Desc = 'Demarrer KarakAnnou en mode Soiree Locale Wi-Fi avec QR Code'; Icon = 'shell32.dll,13' },
+        @{ Name = 'KarakAnnou - Mes Identifiants.lnk'; Target = (Join-Path $InstallDir 'ACCES-LOCAL.txt'); Desc = 'Afficher mes identifiants de test KarakAnnou'; Icon = 'shell32.dll,70' },
+        @{ Name = 'KarakAnnou - Arreter.lnk'; Target = (Join-Path $InstallDir 'ARRETER.cmd'); Desc = 'Arreter le serveur local KarakAnnou'; Icon = 'shell32.dll,27' }
     )
 
     foreach ($dir in @($desktop, $startMenuDir)) {
@@ -150,24 +150,24 @@ if (-not $SilentTest) {
     $demoLine = ''
     $accessFile = Join-Path $InstallDir 'ACCES-LOCAL.txt'
     if (Test-Path -LiteralPath $accessFile) {
-        $demoMatch = Get-Content -LiteralPath $accessFile | Where-Object { $_ -like 'demo@karakanou.local*' } | Select-Object -First 1
+        $demoMatch = Get-Content -LiteralPath $accessFile | Where-Object { $_ -like 'demo@karakannou.local*' } | Select-Object -First 1
         if ($demoMatch) {
-            $demoLine = "`r`n`r`nVotre compte de test pret a l'emploi :`r`n$demoMatch`r`n(Retrouvable a tout moment via le raccourci 'Karakanou - Mes Identifiants')"
+            $demoLine = "`r`n`r`nVotre compte de test pret a l'emploi :`r`n$demoMatch`r`n(Retrouvable a tout moment via le raccourci 'KarakAnnou - Mes Identifiants')"
         }
     }
 
-    Write-Host '4/4 - Installation terminee ! Ouverture de Karakanou...' -ForegroundColor Green
-    $msg = "Karakanou Studio v1.0 est installe sur votre ordinateur !`r`n`r`n" +
+    Write-Host '4/4 - Installation terminee ! Ouverture de KarakAnnou...' -ForegroundColor Green
+    $msg = "KarakAnnou Studio v1.0 est installe sur votre ordinateur !`r`n`r`n" +
            "4 raccourcis ont ete places sur votre Bureau :`r`n" +
-           " - Karakanou (pour lancer l'application)`r`n" +
-           " - Karakanou - Soiree QR Code (pour inviter des telephones en Wi-Fi)`r`n" +
-           " - Karakanou - Mes Identifiants (pour revoir vos acces)`r`n" +
-           " - Karakanou - Arreter (pour fermer l'application)`r`n" +
-           $demoLine + "`r`n`r`nCliquez sur OK pour ouvrir Karakanou dans votre navigateur."
+           " - KarakAnnou (pour lancer l'application)`r`n" +
+           " - KarakAnnou - Soiree QR Code (pour inviter des telephones en Wi-Fi)`r`n" +
+           " - KarakAnnou - Mes Identifiants (pour revoir vos acces)`r`n" +
+           " - KarakAnnou - Arreter (pour fermer l'application)`r`n" +
+           $demoLine + "`r`n`r`nCliquez sur OK pour ouvrir KarakAnnou dans votre navigateur."
 
     [System.Windows.Forms.MessageBox]::Show(
         $msg,
-        'Karakanou Studio — Installation terminee',
+        'KarakAnnou Studio — Installation terminee',
         [System.Windows.Forms.MessageBoxButtons]::OK,
         [System.Windows.Forms.MessageBoxIcon]::Information
     ) | Out-Null

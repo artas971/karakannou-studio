@@ -1,4 +1,4 @@
-/* Karakanou Studio — Real-time dual-grain Hann-windowed pitch shifter AudioWorklet. */
+/* KarakAnnou Studio — Real-time dual-grain Hann-windowed pitch shifter AudioWorklet. */
 class KarakanouPitchProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [{ name: 'semitones', defaultValue: 0, minValue: -6, maxValue: 6, automationRate: 'k-rate' }];

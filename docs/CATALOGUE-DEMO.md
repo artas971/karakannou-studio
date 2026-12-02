@@ -1,8 +1,8 @@
-# Catalogue de démonstration Karakanou
+# Catalogue de démonstration KarakAnnou
 
 Huit instrumentaux originaux et leurs paroles originales ont été créés pour tester le lecteur, la synchronisation des paroles, les favoris et les accès Premium.
 
-Ils sont fabriqués localement par `scripts/generate-demo.py`, avec uniquement la bibliothèque standard de Python : synthèse additive de claviers, basses et mélodies, puis synthèse de percussions. Aucun enregistrement, échantillon, texte ou morceau tiers n'est téléchargé ou repris. L'artiste fictif affiché est **Studio Karakanou**. Les titres et les paroles sont des contenus de démonstration, pas un catalogue d'artistes commerciaux.
+Ils sont fabriqués localement par `scripts/generate-demo.py`, avec uniquement la bibliothèque standard de Python : synthèse additive de claviers, basses et mélodies, puis synthèse de percussions. Aucun enregistrement, échantillon, texte ou morceau tiers n'est téléchargé ou repris. L'artiste fictif affiché est **Studio KarakAnnou**. Les titres et les paroles sont des contenus de démonstration, pas un catalogue d'artistes commerciaux.
 
 | # | Titre | Genre | Durée | Accès |
 |---|---|---|---|---|

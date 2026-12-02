@@ -1,4 +1,4 @@
-/* Karakanou — local-first studio interactions, zero external trackers, zero mic upload. */
+/* KarakAnnou — local-first studio interactions, zero external trackers, zero mic upload. */
 (() => {
   'use strict';
 
@@ -165,7 +165,7 @@
   $$('[data-share-url]').forEach((button) =>
     button.addEventListener('click', async () => {
       const url = button.dataset.shareUrl;
-      const title = button.dataset.shareTitle || 'Karakanou';
+      const title = button.dataset.shareTitle || 'KarakAnnou';
       if (navigator.share) {
         try {
           await navigator.share({ title, url });

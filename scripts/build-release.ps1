@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $distDir = Join-Path $projectRoot 'dist'
 $stageRoot = Join-Path $env:TEMP ("karakanou-release-stage-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-$payloadFolder = Join-Path $stageRoot 'Karakanou'
+$payloadFolder = Join-Path $stageRoot 'KarakAnnou'
 $iexpressDir = Join-Path $stageRoot 'iexpress'
 
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
@@ -26,7 +26,7 @@ function Copy-CleanTree {
 }
 
 try {
-    Write-Host "=== Preparation du package autonome Karakanou v$Version ===" -ForegroundColor Cyan
+    Write-Host "=== Preparation du package autonome KarakAnnou v$Version ===" -ForegroundColor Cyan
 
     # 1. Root launcher files
     foreach ($f in @('DEMARRER.cmd', 'DEMARRER-SOIREE-LOCALE.cmd', 'ARRETER.cmd', 'VERIFIER.cmd', 'INSTALLER.ps1', 'README.md')) {
@@ -36,10 +36,10 @@ try {
     # Friendly quick-start text file inside the portable folder
     $quickGuide = @"
 ============================================================
-  KARAKANOU STUDIO v$Version — GUIDE RAPIDE (PORTABLE)
+  KARAKANNOU STUDIO v$Version — GUIDE RAPIDE (PORTABLE)
 ============================================================
 
-1. Pour demarrer Karakanou :
+1. Pour demarrer KarakAnnou :
    Double-cliquez sur  DEMARRER.cmd
    (Votre navigateur internet va s'ouvrir tout seul.)
 
@@ -50,7 +50,7 @@ try {
    Ouvrez le fichier  ACCES-LOCAL.txt  (cree automatiquement
    au premier lancement dans ce meme dossier).
 
-4. Pour arreter Karakanou quand vous avez termine :
+4. Pour arreter KarakAnnou quand vous avez termine :
    Double-cliquez sur  ARRETER.cmd
 
 Note Windows : si un ecran bleu "Windows a protege votre
@@ -91,11 +91,11 @@ ordinateur" apparait la premiere fois, cliquez sur
     }
 
     # 5. Build Portable ZIP in fast local TEMP using native bsdtar (libarchive + IPP zlib)
-    $zipName = "Karakanou-v$Version-Portable.zip"
+    $zipName = "KarakAnnou-v$Version-Portable.zip"
     $tempZipPath = Join-Path $stageRoot $zipName
     $zipPath = Join-Path $distDir $zipName
     Write-Host "Creation de l'archive portable : $zipName..." -ForegroundColor Yellow
-    & "$env:WINDIR\System32\tar.exe" -a -c -f $tempZipPath -C $stageRoot Karakanou
+    & "$env:WINDIR\System32\tar.exe" -a -c -f $tempZipPath -C $stageRoot KarakAnnou
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tempZipPath)) {
         throw "Echec creation archive ZIP (code $LASTEXITCODE)."
     }
@@ -104,7 +104,7 @@ ordinateur" apparait la premiere fois, cliquez sur
     Write-Host " -> $zipName cree ($zipSizeMb Mo)" -ForegroundColor Green
 
     # 6. Build Self-Extracting Windows .exe Installer via IExpress in local TEMP
-    $exeName = "Installer-Karakanou-v$Version.exe"
+    $exeName = "Installer-KarakAnnou-v$Version.exe"
     $tempExePath = Join-Path $stageRoot $exeName
     $exePath = Join-Path $distDir $exeName
 
@@ -130,7 +130,7 @@ InstallPrompt=
 DisplayLicense=
 FinishMessage=
 TargetName=$tempExePath
-FriendlyName=Karakanou Studio v$Version
+FriendlyName=KarakAnnou Studio v$Version
 AppLaunched=cmd /c installer-entry.cmd
 PostInstallCmd=<None>
 AdminQuietInstCmd=

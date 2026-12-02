@@ -40,7 +40,7 @@ final class SetupCommand extends Command
             $db->insert('songs', $song);
         }
         $credentials = [];
-        foreach ([['demo@karakanou.local', 'Alex', ['ROLE_USER'], 'party'], ['admin@karakanou.local', 'Équipe Karakanou', ['ROLE_ADMIN'], 'party']] as [$email, $name, $roles, $plan]) {
+        foreach ([['demo@karakannou.local', 'Alex', ['ROLE_USER'], 'party'], ['admin@karakannou.local', 'Équipe KarakAnnou', ['ROLE_ADMIN'], 'party']] as [$email, $name, $roles, $plan]) {
             if ($db->fetchOne('SELECT id FROM users WHERE email = ?', [$email])) { continue; }
             $password = 'Kk!'.bin2hex(random_bytes(9));
             $data = ['email' => $email, 'display_name' => $name, 'roles' => json_encode($roles), 'password' => '', 'plan' => $plan, 'subscription_status' => 'demo', 'subscription_until' => time() + 30 * 86400, 'created_at' => gmdate('c')];
@@ -48,7 +48,7 @@ final class SetupCommand extends Command
             $db->insert('users', $data);
             $credentials[] = $email.'  |  '.$password;
         }
-        $demoId = (int) $db->fetchOne('SELECT id FROM users WHERE email = ?', ['demo@karakanou.local']);
+        $demoId = (int) $db->fetchOne('SELECT id FROM users WHERE email = ?', ['demo@karakannou.local']);
         if (!$db->fetchOne('SELECT id FROM playlists WHERE user_id = ?', [$demoId])) {
             $db->insert('playlists', ['user_id' => $demoId, 'name' => 'La bande-son de ce soir', 'created_at' => gmdate('c')]);
             $playlistId = $db->lastInsertId();
@@ -59,7 +59,7 @@ final class SetupCommand extends Command
         }
         if ($credentials) {
             $file = dirname($this->projectDir).'/ACCES-LOCAL.txt';
-            file_put_contents($file, "KARAKANOU — Accès de démonstration locaux\nhttp://127.0.0.1:8000\n\n".implode("\n", $credentials)."\n\nMots de passe générés pour cette installation, exclus de Git.\nAucun paiement réel. Ne pas réutiliser ces comptes en production.\n");
+            file_put_contents($file, "KARAKANNOU — Accès de démonstration locaux\nhttp://127.0.0.1:8000\n\n".implode("\n", $credentials)."\n\nMots de passe générés pour cette installation, exclus de Git.\nAucun paiement réel. Ne pas réutiliser ces comptes en production.\n");
             $io->note('Identifiants générés dans ACCES-LOCAL.txt, à la racine du dossier.');
         }
         $io->success('Catalogue démo, comptes et playlist prêts.');

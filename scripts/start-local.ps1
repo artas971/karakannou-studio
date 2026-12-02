@@ -63,7 +63,7 @@ if (-not (Test-Path -LiteralPath $phpBinary) -or -not (Test-Path -LiteralPath (J
     $envLocal = Join-Path $appDirectory '.env.local'
     $dbFile = Join-Path $appDirectory 'var/karakanou.sqlite'
     if (-not (Test-Path -LiteralPath $envLocal) -or -not (Test-Path -LiteralPath $dbFile)) {
-        Write-Host 'Initialisation locale de Karakanou (premiere execution)...' -ForegroundColor Cyan
+        Write-Host 'Initialisation locale de KarakAnnou (premiere execution)...' -ForegroundColor Cyan
         Push-Location $appDirectory
         try {
             & $phpBinary (Join-Path $projectRoot 'scripts/bootstrap-local.php')
@@ -114,7 +114,7 @@ if (-not (Test-Studio)) {
         $savedState = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
         $savedProcess = Get-Process -Id $savedState.pid -ErrorAction SilentlyContinue
         if ($savedProcess -and $savedProcess.Path -eq $phpBinary -and [Math]::Abs(($savedProcess.StartTime.ToUniversalTime() - [DateTime]::Parse($savedState.started).ToUniversalTime()).TotalSeconds) -lt 2) {
-            throw "Un serveur Karakanou est deja gere sur le port $($savedState.port). Lancez ARRETER.cmd avant de changer de port."
+            throw "Un serveur KarakAnnou est deja gere sur le port $($savedState.port). Lancez ARRETER.cmd avant de changer de port."
         }
     }
     $bindHost = if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }
@@ -132,7 +132,7 @@ if (-not (Test-Studio)) {
     }
     if (-not $ready) { throw 'Le studio ne demarre pas. Consultez karakanou-studio/var/server.err.log.' }
 }
-Write-Host "Karakanou est disponible pour l'hote sur $localUrl" -ForegroundColor Green
+Write-Host "KarakAnnou est disponible pour l'hote sur $localUrl" -ForegroundColor Green
 if ($Lan) {
     if ($lanIp) {
         Write-Host "Mode Soiree Locale (Wi-Fi) actif ! URL invites : http://${lanIp}:$Port/evenement" -ForegroundColor Cyan

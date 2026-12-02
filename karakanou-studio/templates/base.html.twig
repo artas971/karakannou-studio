@@ -5,8 +5,8 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark light">
-    <meta name="description" content="Karakanou, ta nouvelle scène de karaoké en ligne. Trouve ton morceau, prépare ta playlist et partage la soirée.">
-    <title>{% block title %}Ta voix. Ta scène.{% endblock %} · Karakanou</title>
+    <meta name="description" content="KarakAnnou, ta nouvelle scène de karaoké en ligne. Trouve ton morceau, prépare ta playlist et partage la soirée.">
+    <title>{% block title %}Ta voix. Ta scène.{% endblock %} · KarakAnnou</title>
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/app.css">
     <script src="/assets/app.js" defer></script>
@@ -15,7 +15,7 @@
 <a class="skip-link" href="#main-content">Aller au contenu</a>
 <button class="sidebar-scrim" aria-label="Fermer le menu" tabindex="-1" data-nav-close></button>
 <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
-    <a class="brand" href="/" aria-label="Karakanou, accueil"><span class="brand-mark"><i></i><i></i><i></i><i></i><i></i></span><span>karakanou<span class="brand-period">.</span></span></a>
+    <a class="brand" href="/" aria-label="KarakAnnou, accueil"><span class="brand-mark"><i></i><i></i><i></i><i></i><i></i></span><span>KarakAnnou<span class="brand-period">.</span></span></a>
     <p class="nav-label">TON ESPACE MUSICAL</p>
     {% set path = app.request.pathInfo %}
     <nav class="main-nav">
@@ -39,7 +39,7 @@
         {% endif %}
     </nav>
     <div class="sidebar-bottom">
-        <div class="sidebar-upgrade"><span class="little-orbit">✦</span><h3>Fais vibrer la soirée.</h3><p>Des morceaux à chanter.<br>Des moments à partager.</p><a href="/abonnements">Découvrir Karakanou Plus {{ ui.icon('arrow-right') }}</a></div>
+        <div class="sidebar-upgrade"><span class="little-orbit">✦</span><h3>Fais vibrer la soirée.</h3><p>Des morceaux à chanter.<br>Des moments à partager.</p><a href="/abonnements">Découvrir KarakAnnou Plus {{ ui.icon('arrow-right') }}</a></div>
         <a class="sidebar-help" href="/informations">{{ ui.icon('info') }}À propos du projet</a>
         <div class="sidebar-footer"><span class="status-dot"></span>{{ demo_mode ? 'Studio local · mode démo' : 'La musique nous rassemble' }}</div>
     </div>
@@ -52,7 +52,7 @@
             <button class="icon-button theme-toggle" type="button" aria-label="Passer au thème {{ current_theme == 'dark' ? 'clair' : 'sombre' }}" title="Changer le thème" data-theme-toggle>{{ ui.icon('sun', 'theme-sun') }}{{ ui.icon('moon', 'theme-moon') }}</button>
             <span class="topbar-separator"></span>
             {% if app.user %}
-                <a href="/compte" class="account-link"><span class="avatar">{{ app.user.displayName|slice(0, 1)|upper }}</span><span class="account-name">{{ app.user.displayName }}<small>{{ app.user.plan == 'free' ? 'Découverte' : (app.user.plan == 'party' ? 'Karakanou Party' : 'Karakanou Plus') }}</small></span>{{ ui.icon('chevron-down') }}</a>
+                <a href="/compte" class="account-link"><span class="avatar">{{ app.user.displayName|slice(0, 1)|upper }}</span><span class="account-name">{{ app.user.displayName }}<small>{{ app.user.plan == 'free' ? 'Découverte' : (app.user.plan == 'party' ? 'KarakAnnou Party' : 'KarakAnnou Plus') }}</small></span>{{ ui.icon('chevron-down') }}</a>
             {% else %}
                 <a class="login-link" href="/connexion">Connexion</a>
                 <a class="button button-primary button-small" href="/inscription">Rejoins la scène {{ ui.icon('arrow-up-right') }}</a>
@@ -62,7 +62,7 @@
     <main id="main-content" class="main-content" tabindex="-1">
         {% for type, messages in app.flashes %}{% for message in messages %}<div class="flash flash-{{ type }}" role="status">{{ ui.icon(type == 'error' ? 'info' : 'check-circle') }}<span>{{ message }}</span><button class="icon-button" type="button" data-dismiss aria-label="Fermer">{{ ui.icon('x') }}</button></div>{% endfor %}{% endfor %}
         {% block body %}{% endblock %}
-        <footer class="page-footer"><a href="/" class="footer-brand">karakanou.</a><span>La musique, ça se partage.</span><a href="/informations">Informations & confidentialité</a></footer>
+        <footer class="page-footer"><a href="/" class="footer-brand">KarakAnnou.</a><span>La musique, ça se partage.</span><a href="/informations">Informations & confidentialité</a></footer>
     </main>
 </div>
 <dialog class="confirm-dialog" data-confirm-dialog aria-labelledby="confirm-dialog-title">

@@ -43,7 +43,7 @@
     <section class="panel subscription-panel">
         <span class="feature-icon">{{ ui.icon('sparkles') }}</span>
         <p class="eyebrow">TON ACCÈS AU STUDIO</p>
-        <h2>Karakanou {{ app.user.plan == 'free' ? 'Découverte' : (app.user.plan == 'party' ? 'Party' : 'Plus') }}</h2>
+        <h2>KarakAnnou {{ app.user.plan == 'free' ? 'Découverte' : (app.user.plan == 'party' ? 'Party' : 'Plus') }}</h2>
         <p>{{ app.user.plan == 'free' ? 'L’envie de chanter commence ici. Et si tu explorais toute la collection ?' : 'La collection est ouverte. Choisis ton prochain titre et profite de ton moment.' }}</p>
         {% if app.user.riskBlocked %}
             <div class="subscription-notice">{{ ui.icon('info') }}Facturation en attente de revue suite à un remboursement ou litige.</div>
@@ -105,7 +105,7 @@
             <div class="danger-zone">
                 <h3>Supprimer mon compte</h3>
                 <p class="muted">Supprime définitivement ton compte, tes playlists, tes favoris et tes soirées hébergées.</p>
-                <form action="/compte/supprimer" method="post" class="stack-form" data-confirm="Supprimer définitivement ton compte Karakanou et toutes tes playlists ? Cette action est irréversible.">
+                <form action="/compte/supprimer" method="post" class="stack-form" data-confirm="Supprimer définitivement ton compte KarakAnnou et toutes tes playlists ? Cette action est irréversible.">
                     <input type="hidden" name="_token" value="{{ csrf_token('account_delete') }}">
                     <label for="delete-password">Confirme avec ton mot de passe actuel</label>
                     <input id="delete-password" name="current_password" type="password" required autocomplete="current-password" placeholder="Mot de passe actuel">

@@ -246,7 +246,7 @@ final class AccountController extends AbstractController
         ];
         $response = new JsonResponse($payload);
         $response->setEncodingOptions(JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-        $response->headers->set('Content-Disposition', sprintf('attachment; filename="karakanou-donnees-%d.json"', $uid));
+        $response->headers->set('Content-Disposition', sprintf('attachment; filename="karakannou-donnees-%d.json"', $uid));
         return $response;
     }
 

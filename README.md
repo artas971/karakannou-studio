@@ -1,19 +1,19 @@
-# Karakanou — Ta voix. Ta scène.
+# KarakAnnou — Ta voix. Ta scène.
 
 Un studio de karaoké en français, local-first et prêt à l’emploi : une interface corail et charbon, un thème clair, des morceaux jouables, un lecteur karaoké complet et des soirées locales partageables par QR Code. Tout fonctionne dans ce dossier, sans modifier votre installation Windows.
 
 ## Téléchargement rapide Windows (v1.0 — aucun outil à installer)
 
-Pour tester Karakanou en 1 clic sur Windows (PHP 8.5 portable, dépendances et 8 pistes de démonstration inclus) :
+Pour tester KarakAnnou en 1 clic sur Windows (PHP 8.5 portable, dépendances et 8 pistes de démonstration inclus) :
 
-- **Installeur Windows recommandé (.exe)** : [Installer-Karakanou-v1.0.exe](https://github.com/artas971/karakanou-studio/releases/download/v1.0.0/Installer-Karakanou-v1.0.exe) — installe Karakanou dans votre session utilisateur, ajoute les raccourcis sur le Bureau et ouvre automatiquement le navigateur.
-- **Archive portable de secours (.zip)** : [Karakanou-v1.0-Portable.zip](https://github.com/artas971/karakanou-studio/releases/download/v1.0.0/Karakanou-v1.0-Portable.zip) — à décompresser puis lancer via `DEMARRER.cmd`.
-- **Page de la version v1.0.0** : https://github.com/artas971/karakanou-studio/releases/tag/v1.0.0
+- **Installeur Windows recommandé (.exe)** : [Installer-KarakAnnou-v1.0.exe](https://github.com/artas971/karakannou-studio/releases/download/v1.0.0/Installer-KarakAnnou-v1.0.exe) — installe KarakAnnou dans votre session utilisateur, ajoute les raccourcis sur le Bureau et ouvre automatiquement le navigateur.
+- **Archive portable de secours (.zip)** : [KarakAnnou-v1.0-Portable.zip](https://github.com/artas971/karakannou-studio/releases/download/v1.0.0/KarakAnnou-v1.0-Portable.zip) — à décompresser puis lancer via `DEMARRER.cmd`.
+- **Page de la version v1.0.0** : https://github.com/artas971/karakannou-studio/releases/tag/v1.0.0
 
 ## Essayer depuis le code source
 
 1. Double-clique sur **DEMARRER.cmd**. Le navigateur s’ouvre sur **http://127.0.0.1:8000**.
-2. Ouvre **ACCES-LOCAL.txt** pour les mots de passe générés du compte membre `demo@karakanou.local` et du compte administrateur `admin@karakanou.local`.
+2. Ouvre **ACCES-LOCAL.txt** pour les mots de passe générés du compte membre `demo@karakannou.local` et du compte administrateur `admin@karakannou.local`.
 3. Lance **Nuit électrique** depuis l’accueil. Le bouton lecture lance le vrai accompagnement et les paroles suivent le temps du morceau.
 4. Dans **Abonnements**, change de formule en mode démo : aucun paiement. Avec Party, crée une soirée et ajoute des chansons à la file.
 5. Pour fermer le serveur, double-clique sur **ARRETER.cmd**.

@@ -104,7 +104,7 @@ final class PasswordResetService
                 mkdir($mailDir, 0775, true);
             }
             $message = sprintf(
-                "To: %s <%s>\nSubject: Réinitialisation de ton mot de passe Karakanou\nDate: %s\n\nSalut %s,\n\nUtilise ce lien valable 30 minutes pour choisir un nouveau mot de passe :\n%s\n",
+                "To: %s <%s>\nSubject: Réinitialisation de ton mot de passe KarakAnnou\nDate: %s\n\nSalut %s,\n\nUtilise ce lien valable 30 minutes pour choisir un nouveau mot de passe :\n%s\n",
                 $displayName,
                 $email,
                 gmdate('r'),

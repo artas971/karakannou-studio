@@ -521,7 +521,7 @@ final class StudioImprovementsTest extends WebTestCase
         $exportToken = $this->sessionToken('account_export');
         $this->browser->request('POST', '/compte/export', ['_token' => $exportToken]);
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('attachment; filename="karakanou-donnees-1.json"', (string) $this->browser->getResponse()->headers->get('Content-Disposition'));
+        self::assertStringContainsString('attachment; filename="karakannou-donnees-1.json"', (string) $this->browser->getResponse()->headers->get('Content-Disposition'));
         $exported = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('singer1@example.test', $exported['account']['email']);
         self::assertArrayNotHasKey('password', $exported['account']);

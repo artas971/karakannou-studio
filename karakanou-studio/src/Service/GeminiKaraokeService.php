@@ -1,0 +1,477 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+/**
+ * Pure-PHP Google Gemini audio/video transcription & karaoke word-timing alignment service.
+ * Works natively on Windows without Python, PyTorch, Demucs, or Whisper.
+ * API key is read strictly from local private environment/var storage (never committed to Git).
+ */
+final class GeminiKaraokeService
+{
+    private const API_ROOT = 'https://generativelanguage.googleapis.com';
+    private const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+    public function __construct(
+        private readonly string $projectDir,
+    ) {}
+
+    public function keyFilePath(): string
+    {
+        return $this->projectDir.DIRECTORY_SEPARATOR.'var'.DIRECTORY_SEPARATOR.'gemini.key';
+    }
+
+    public function resolveApiKey(): ?string
+    {
+        $fromEnv = trim((string) ($_SERVER['GEMINI_API_KEY'] ?? $_ENV['GEMINI_API_KEY'] ?? ''));
+        if ($fromEnv !== '') {
+            return $fromEnv;
+        }
+        $file = $this->keyFilePath();
+        if (is_file($file)) {
+            $saved = trim((string) @file_get_contents($file));
+            if ($saved !== '') {
+                return $saved;
+            }
+        }
+        return null;
+    }
+
+    public function isConfigured(): bool
+    {
+        return $this->resolveApiKey() !== null;
+    }
+
+    public function maskedKey(): ?string
+    {
+        $key = $this->resolveApiKey();
+        if ($key === null) {
+            return null;
+        }
+        $len = strlen($key);
+        if ($len <= 8) {
+            return str_repeat('*', $len);
+        }
+        return substr($key, 0, 4).'••••'.substr($key, -4);
+    }
+
+    public function saveApiKey(string $key): void
+    {
+        $clean = trim($key);
+        $varDir = dirname($this->keyFilePath());
+        if (!is_dir($varDir)) {
+            mkdir($varDir, 0700, true);
+        }
+        file_put_contents($this->keyFilePath(), $clean);
+        @chmod($this->keyFilePath(), 0600);
+    }
+
+    public function clearApiKey(): void
+    {
+        $file = $this->keyFilePath();
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * Uploads media to Gemini Files API, transcribes/aligns sung lyrics with timestamps,
+     * cleans up the remote temporary file, and returns normalized KaraokeLine[].
+     *
+     * @param callable(int, string): void $onProgress
+     * @return array{language: string, lines: list<array<string, mixed>>}
+     */
+    public function transcribeAndAlign(
+        string $filePath,
+        string $mimeType,
+        string $language,
+        string $referenceLyrics,
+        float $durationSec,
+        callable $onProgress,
+    ): array {
+        $apiKey = $this->resolveApiKey();
+        if ($apiKey === null) {
+            throw new \RuntimeException('Aucune clé API Google Gemini configurée sur ce PC.');
+        }
+        if (!function_exists('curl_init')) {
+            throw new \RuntimeException('L’extension PHP cURL est requise pour contacter Google Gemini.');
+        }
+
+        $onProgress(12, 'Envoi du fichier audio/vidéo à Google Gemini...');
+        $uploaded = $this->uploadToFilesApi($filePath, $mimeType, $apiKey);
+        $fileUri = $uploaded['uri'];
+        $fileName = $uploaded['name'];
+
+        try {
+            $onProgress(32, 'Préparation du média sur Google Gemini...');
+            $this->waitUntilFileActive($fileName, $apiKey);
+
+            $onProgress(52, 'Analyse musicale et synchronisation des paroles par Gemini...');
+            $prompt = $this->buildPrompt($language, $referenceLyrics, $durationSec);
+            $rawJson = $this->generateLyricsJson($fileUri, $mimeType, $prompt, $apiKey);
+
+            $onProgress(86, 'Alignement mot à mot des timecodes...');
+            $parsed = $this->decodeJsonObject($rawJson);
+            $detectedLang = is_string($parsed['language'] ?? null) && $parsed['language'] !== ''
+                ? strtolower(substr(trim($parsed['language']), 0, 8))
+                : ($language !== 'auto' ? $language : 'fr');
+
+            $rawLines = is_array($parsed['lines'] ?? null) ? $parsed['lines'] : [];
+            $normalized = self::normalizeLines($rawLines, $durationSec);
+            if ($normalized === []) {
+                throw new \RuntimeException('Google Gemini n’a détecté aucune parole chantée dans ce fichier.');
+            }
+
+            $onProgress(95, 'Finalisation des pistes karaoké...');
+            return [
+                'language' => $detectedLang,
+                'lines' => $normalized,
+            ];
+        } finally {
+            $this->deleteRemoteFile($fileName, $apiKey);
+        }
+    }
+
+    /**
+     * Normalizes raw Gemini JSON lines into strict KaraokeLine[] format expected by StudioEditor.
+     *
+     * @param array<int, mixed> $rawLines
+     * @return list<array<string, mixed>>
+     */
+    public static function normalizeLines(array $rawLines, float $durationSec): array
+    {
+        $maxDur = max(5.0, $durationSec);
+        $allowedSingers = ['solo', 'singer1', 'singer2', 'both'];
+        $allowedIntents = ['normal', 'powerful', 'soft', 'sustained', 'fast'];
+        $result = [];
+
+        foreach ($rawLines as $idx => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $rawSinger = (string) ($item['singer'] ?? 'solo');
+            $singer = in_array($rawSinger, $allowedSingers, true) ? $rawSinger : 'solo';
+            $rawIntent = (string) ($item['intent'] ?? 'normal');
+            $intent = in_array($rawIntent, $allowedIntents, true) ? $rawIntent : 'normal';
+            $lineStart = max(0.0, min($maxDur, (float) ($item['startTime'] ?? $item['start'] ?? 0)));
+            $lineEnd = max($lineStart + 0.4, min($maxDur, (float) ($item['endTime'] ?? $item['end'] ?? ($lineStart + 2.5))));
+
+            $wordsOut = [];
+            $rawWords = is_array($item['words'] ?? null) ? $item['words'] : [];
+            if ($rawWords !== []) {
+                foreach ($rawWords as $wIdx => $w) {
+                    if (!is_array($w)) {
+                        continue;
+                    }
+                    $wText = trim((string) ($w['text'] ?? $w['word'] ?? ''));
+                    if ($wText === '') {
+                        continue;
+                    }
+                    $wStart = isset($w['startTime']) ? (float) $w['startTime'] : (isset($w['start']) ? (float) $w['start'] : $lineStart);
+                    $wEnd = isset($w['endTime']) ? (float) $w['endTime'] : (isset($w['end']) ? (float) $w['end'] : ($wStart + 0.35));
+                    $wStart = max(0.0, min($maxDur, $wStart));
+                    $wEnd = max($wStart + 0.08, min($maxDur, $wEnd));
+                    $wordsOut[] = [
+                        'id' => sprintf('gw-%d-%d', $idx, $wIdx),
+                        'text' => $wText,
+                        'startTime' => round($wStart, 3),
+                        'endTime' => round($wEnd, 3),
+                    ];
+                }
+            }
+
+            if ($wordsOut === []) {
+                $fallbackText = trim((string) ($item['text'] ?? $item['lyric'] ?? ''));
+                if ($fallbackText === '') {
+                    continue;
+                }
+                $tokens = preg_split('/\s+/u', $fallbackText) ?: [];
+                $tokens = array_values(array_filter($tokens, static fn (string $t): bool => $t !== ''));
+                if ($tokens === []) {
+                    continue;
+                }
+                $span = max(0.4, $lineEnd - $lineStart);
+                $step = $span / count($tokens);
+                foreach ($tokens as $wIdx => $tok) {
+                    $ws = $lineStart + $wIdx * $step;
+                    $we = max($ws + 0.08, $lineStart + ($wIdx + 1) * $step - 0.02);
+                    $wordsOut[] = [
+                        'id' => sprintf('gw-%d-%d', $idx, $wIdx),
+                        'text' => $tok,
+                        'startTime' => round($ws, 3),
+                        'endTime' => round($we, 3),
+                    ];
+                }
+            }
+
+            usort($wordsOut, static fn (array $a, array $b): int => $a['startTime'] <=> $b['startTime']);
+            $finalStart = (float) $wordsOut[0]['startTime'];
+            $finalEnd = (float) $wordsOut[count($wordsOut) - 1]['endTime'];
+
+            $result[] = [
+                'id' => sprintf('gl-%d-%s', $idx, bin2hex(random_bytes(3))),
+                'singer' => $singer,
+                'intent' => $intent,
+                'startTime' => round($finalStart, 3),
+                'endTime' => round(max($finalStart + 0.15, $finalEnd), 3),
+                'words' => $wordsOut,
+            ];
+        }
+
+        usort($result, static fn (array $a, array $b): int => $a['startTime'] <=> $b['startTime']);
+        return $result;
+    }
+
+    private function buildPrompt(string $language, string $referenceLyrics, float $durationSec): string
+    {
+        $langHint = $language === 'auto'
+            ? 'Detect the sung language automatically (ISO 2-letter code like "fr", "en", "es").'
+            : 'The sung language is "'.$language.'".';
+
+        $refBlock = trim($referenceLyrics) !== ''
+            ? "\nREFERENCE LYRICS TO ALIGN (use these exact words and preserve any [C1], [C2], [Duo] singer tags by setting singer to singer1/singer2/both):\n---\n".mb_substr(trim($referenceLyrics), 0, 12000)."\n---\n"
+            : "\nTranscribe every sung lyric line accurately in chronological order.\n";
+
+        return <<<PROMPT
+You are a professional karaoke timing engineer (like KaraFun Studio).
+Analyze this audio/video track (total duration ~{$durationSec} seconds) and produce precise karaoke timing.
+{$langHint}{$refBlock}
+Rules:
+1. Return ONLY a valid JSON object matching this exact schema:
+   {
+     "language": "fr",
+     "lines": [
+       {
+         "singer": "solo",
+         "intent": "normal",
+         "startTime": 12.35,
+         "endTime": 15.80,
+         "words": [
+           {"text": "Premier", "startTime": 12.35, "endTime": 12.90},
+           {"text": "mot", "startTime": 12.95, "endTime": 13.45}
+         ]
+       }
+     ]
+   }
+2. Timestamps MUST be accurate floating-point seconds matching when each word is actually sung (never exceed {$durationSec}s).
+3. Keep each line concise (4 to 9 words per karaoke line) so subtitles are easy to sing on screen.
+4. singer must be one of: "solo", "singer1", "singer2", "both".
+5. intent must be one of: "normal", "powerful", "soft", "sustained", "fast".
+6. Do not include instrumental markers as sung words; only include actual sung lyrics.
+PROMPT;
+    }
+
+    /**
+     * @return array{name: string, uri: string}
+     */
+    private function uploadToFilesApi(string $filePath, string $mimeType, string $apiKey): array
+    {
+        $fileSize = (int) filesize($filePath);
+        $initUrl = self::API_ROOT.'/upload/v1beta/files?key='.rawurlencode($apiKey);
+        $meta = json_encode(['file' => ['display_name' => basename($filePath)]], JSON_THROW_ON_ERROR);
+
+        $uploadUrl = null;
+        $ch = curl_init($initUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $meta,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => [
+                'X-Goog-Upload-Protocol: resumable',
+                'X-Goog-Upload-Command: start',
+                'X-Goog-Upload-Header-Content-Length: '.$fileSize,
+                'X-Goog-Upload-Header-Content-Type: '.$mimeType,
+                'Content-Type: application/json',
+            ],
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $header) use (&$uploadUrl): int {
+                if (stripos($header, 'x-goog-upload-url:') === 0) {
+                    $uploadUrl = trim(substr($header, strlen('x-goog-upload-url:')));
+                }
+                return strlen($header);
+            },
+        ]);
+        $initBody = (string) curl_exec($ch);
+        $initCode = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $curlErr = curl_error($ch);
+        curl_close($ch);
+
+        if ($curlErr !== '' || $initCode < 200 || $initCode >= 300 || !$uploadUrl) {
+            throw new \RuntimeException($this->formatApiError($initCode, $initBody, $curlErr ?: 'Échec initialisation upload Google Gemini'));
+        }
+
+        $fp = fopen($filePath, 'rb');
+        if (!$fp) {
+            throw new \RuntimeException('Impossible de lire le fichier média temporaire.');
+        }
+        try {
+            $ch2 = curl_init($uploadUrl);
+            curl_setopt_array($ch2, [
+                CURLOPT_PUT => true,
+                CURLOPT_INFILE => $fp,
+                CURLOPT_INFILESIZE => $fileSize,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 180,
+                CURLOPT_HTTPHEADER => [
+                    'Content-Length: '.$fileSize,
+                    'X-Goog-Upload-Offset: 0',
+                    'X-Goog-Upload-Command: upload, finalize',
+                ],
+            ]);
+            $body = (string) curl_exec($ch2);
+            $code = (int) curl_getinfo($ch2, CURLINFO_RESPONSE_CODE);
+            $err2 = curl_error($ch2);
+            curl_close($ch2);
+        } finally {
+            fclose($fp);
+        }
+
+        if ($err2 !== '' || $code < 200 || $code >= 300) {
+            throw new \RuntimeException($this->formatApiError($code, $body, $err2 ?: 'Échec envoi fichier vers Google Gemini'));
+        }
+
+        $decoded = json_decode($body, true);
+        $fileObj = is_array($decoded['file'] ?? null) ? $decoded['file'] : $decoded;
+        $uri = (string) ($fileObj['uri'] ?? '');
+        $name = (string) ($fileObj['name'] ?? '');
+        if ($uri === '' || $name === '') {
+            throw new \RuntimeException('Réponse inattendue de l’API Google Gemini Files.');
+        }
+
+        return ['name' => $name, 'uri' => $uri];
+    }
+
+    private function waitUntilFileActive(string $fileName, string $apiKey): void
+    {
+        $url = self::API_ROOT.'/v1beta/'.ltrim($fileName, '/').'?key='.rawurlencode($apiKey);
+        for ($i = 0; $i < 35; $i++) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 15,
+            ]);
+            $body = (string) curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            curl_close($ch);
+
+            if ($code >= 200 && $code < 300) {
+                $data = json_decode($body, true);
+                $state = strtoupper((string) ($data['state'] ?? 'ACTIVE'));
+                if ($state === 'ACTIVE') {
+                    return;
+                }
+                if ($state === 'FAILED') {
+                    throw new \RuntimeException('Google Gemini n’a pas pu décoder ce fichier média.');
+                }
+            }
+            sleep(1);
+        }
+    }
+
+    private function generateLyricsJson(string $fileUri, string $mimeType, string $prompt, string $apiKey): string
+    {
+        $payload = json_encode([
+            'contents' => [
+                [
+                    'role' => 'user',
+                    'parts' => [
+                        ['file_data' => ['mime_type' => $mimeType, 'file_uri' => $fileUri]],
+                        ['text' => $prompt],
+                    ],
+                ],
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature' => 0.1,
+            ],
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
+        $lastError = 'Erreur Google Gemini.';
+        foreach (self::MODELS as $model) {
+            $url = self::API_ROOT.'/v1beta/models/'.$model.':generateContent?key='.rawurlencode($apiKey);
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $payload,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 240,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            ]);
+            $body = (string) curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
+
+            if ($code === 404) {
+                $lastError = $this->formatApiError($code, $body, 'Modèle indisponible');
+                continue;
+            }
+            if ($err !== '' || $code < 200 || $code >= 300) {
+                throw new \RuntimeException($this->formatApiError($code, $body, $err ?: 'Erreur API Google Gemini'));
+            }
+
+            $decoded = json_decode($body, true);
+            $text = (string) ($decoded['candidates'][0]['content']['parts'][0]['text'] ?? '');
+            if (trim($text) === '') {
+                throw new \RuntimeException('Réponse vide renvoyée par Google Gemini.');
+            }
+            return $text;
+        }
+
+        throw new \RuntimeException($lastError);
+    }
+
+    private function deleteRemoteFile(string $fileName, string $apiKey): void
+    {
+        try {
+            $url = self::API_ROOT.'/v1beta/'.ltrim($fileName, '/').'?key='.rawurlencode($apiKey);
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_CUSTOMREQUEST => 'DELETE',
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 10,
+            ]);
+            @curl_exec($ch);
+            curl_close($ch);
+        } catch (\Throwable) {
+            // Best-effort cleanup only
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeJsonObject(string $raw): array
+    {
+        $trimmed = trim($raw);
+        if (str_starts_with($trimmed, '```')) {
+            $trimmed = (string) preg_replace('/^```[a-zA-Z]*\s*|\s*```$/', '', $trimmed);
+        }
+        $decoded = json_decode($trimmed, true);
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+        if (preg_match('/\{.*\}/s', $trimmed, $m)) {
+            $decoded2 = json_decode($m[0], true);
+            if (is_array($decoded2)) {
+                return $decoded2;
+            }
+        }
+        throw new \RuntimeException('Impossible de lire les paroles JSON renvoyées par Google Gemini.');
+    }
+
+    private function formatApiError(int $code, string $body, string $fallback): string
+    {
+        $decoded = json_decode($body, true);
+        $apiMsg = is_array($decoded) ? (string) ($decoded['error']['message'] ?? '') : '';
+        if ($code === 400 || $code === 401 || $code === 403) {
+            return 'Clé API Google Gemini invalide ou refusée (HTTP '.$code.'). '.($apiMsg !== '' ? $apiMsg : $fallback);
+        }
+        if ($code === 429) {
+            return 'Quota Google Gemini temporairement atteint (HTTP 429). Réessaie dans 1 minute.';
+        }
+        return ($apiMsg !== '' ? $apiMsg : $fallback).' (HTTP '.$code.')';
+    }
+}

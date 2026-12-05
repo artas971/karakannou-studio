@@ -24,7 +24,8 @@
 
 html,
 body,
-#root {
+#root,
+#studio-root {
   margin: 0;
   padding: 0;
   height: 100%;
@@ -397,28 +398,55 @@ input[type='color'] {
 }
 
 .monitor-stage {
-  flex: 1;
-  min-height: 220px;
+  flex: 1 1 0;
+  min-height: 210px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 12px 16px 8px;
-  gap: 8px;
+  padding: 8px 14px 6px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.canvas-stage-wrap {
+  flex: 1 1 0;
+  min-height: 150px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
 
 .canvas-frame {
   position: relative;
-  width: 100%;
-  max-width: 780px;
-  aspect-ratio: 16 / 9;
+  height: 100%;
   max-height: 100%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
   background: #020617;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+.canvas-live-badge {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 4;
+  pointer-events: none;
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
 }
 
 .canvas-frame canvas {
@@ -455,12 +483,17 @@ input[type='color'] {
 }
 
 .timeline-dock {
-  height: 225px;
+  height: 252px;
   flex-shrink: 0;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-panel);
   display: flex;
   flex-direction: column;
+  transition: height 0.18s ease;
+}
+
+.timeline-dock.is-expanded {
+  height: 370px;
 }
 
 /* Cards & Accordions */

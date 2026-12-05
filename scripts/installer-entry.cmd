@@ -1,5 +1,5 @@
 @echo off
-title Installation de KarakAnnou Studio v1.1
+title Installation de KarakAnnou Studio v1.2
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer-setup.ps1"
 if errorlevel 1 (
     echo.

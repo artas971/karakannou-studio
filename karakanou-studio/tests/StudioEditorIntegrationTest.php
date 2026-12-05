@@ -6,6 +6,7 @@ namespace App\Tests;
 
 use App\Security\User;
 use App\Service\Database;
+use App\Service\GeminiKaraokeService;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -52,6 +53,11 @@ final class StudioEditorIntegrationTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $geminiKeyFile = dirname(__DIR__).'/var/gemini.key';
+        if (is_file($geminiKeyFile)) {
+            @unlink($geminiKeyFile);
+        }
+        unset($_SERVER['GEMINI_API_KEY'], $_ENV['GEMINI_API_KEY']);
         foreach ($this->tempFiles as $path) {
             if (is_file($path)) {
                 @unlink($path);
@@ -176,5 +182,64 @@ final class StudioEditorIntegrationTest extends WebTestCase
         $playCrawler = $this->browser->request('GET', $json['url']);
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Première ligne studio', $playCrawler->text());
+    }
+
+    public function testGeminiKeyStorageMaskingAndLineNormalization(): void
+    {
+        $this->loginAs(2);
+        $crawler = $this->browser->request('GET', '/studio');
+        $csrf = (string) $crawler->filter('#studio-root')->attr('data-csrf');
+
+        // Rejects missing CSRF
+        $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+        ], json_encode(['apiKey' => 'AIzaSyDemoTestKey1234567890ABCD'], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(403);
+
+        // Rejects malformed key
+        $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_CSRF_TOKEN' => $csrf,
+        ], json_encode(['apiKey' => 'short'], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(422);
+
+        // Saves valid key privately and never leaks full key on ai-status
+        $fakeKey = 'AIzaSyDemoTestKey1234567890ABCD';
+        $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_CSRF_TOKEN' => $csrf,
+        ], json_encode(['apiKey' => $fakeKey], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+
+        $this->browser->request('GET', '/studio/api/ai-status');
+        self::assertResponseIsSuccessful();
+        $rawStatus = (string) $this->browser->getResponse()->getContent();
+        self::assertStringNotContainsString($fakeKey, $rawStatus);
+        $status = json_decode($rawStatus, true, 512, JSON_THROW_ON_ERROR);
+        self::assertTrue($status['available']);
+        self::assertTrue($status['geminiConfigured']);
+        self::assertSame('gemini', $status['provider']);
+        self::assertSame('AIza••••ABCD', $status['geminiMasked']);
+
+        // Clear key cleanly
+        $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_CSRF_TOKEN' => $csrf,
+        ], json_encode(['clear' => true], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+
+        // Line normalization handles fallback text interpolation + chronological ordering
+        $normalized = GeminiKaraokeService::normalizeLines([
+            ['singer' => 'singer2', 'startTime' => 10.0, 'endTime' => 12.0, 'text' => 'Deuxième ligne'],
+            ['singer' => 'invalid', 'startTime' => 2.0, 'endTime' => 4.0, 'words' => [
+                ['text' => 'Première', 'startTime' => 2.0, 'endTime' => 3.0],
+                ['text' => 'phrase', 'startTime' => 3.1, 'endTime' => 4.0],
+            ]],
+        ], 60.0);
+        self::assertCount(2, $normalized);
+        self::assertSame('solo', $normalized[0]['singer']);
+        self::assertSame('Première', $normalized[0]['words'][0]['text']);
+        self::assertSame('singer2', $normalized[1]['singer']);
+        self::assertCount(2, $normalized[1]['words']);
     }
 }

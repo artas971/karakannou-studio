@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Repository\SongRepository;
 use App\Security\User;
 use App\Service\Database;
+use App\Service\GeminiKaraokeService;
 use App\Service\MediaMetadataExtractor;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -36,6 +37,7 @@ final class StudioEditorController extends AbstractController
         private readonly Database $database,
         private readonly SongRepository $songs,
         private readonly MediaMetadataExtractor $metadataExtractor,
+        private readonly GeminiKaraokeService $gemini,
         private readonly string $projectDir,
         private readonly bool $demoMode,
         private readonly string $environment,
@@ -225,11 +227,66 @@ final class StudioEditorController extends AbstractController
     #[Route('/studio/api/ai-status', name: 'app_studio_api_ai_status', methods: ['GET'])]
     public function aiStatus(): JsonResponse
     {
-        $available = is_file($this->workerScriptPath()) && $this->resolvePythonBinary() !== null;
+        $localAvailable = is_file($this->workerScriptPath()) && $this->resolvePythonBinary() !== null;
+        $geminiConfigured = $this->gemini->isConfigured();
+        $provider = $geminiConfigured ? 'gemini' : ($localAvailable ? 'local' : 'none');
+
+        $engines = ['browser-dsp'];
+        if ($geminiConfigured) {
+            array_unshift($engines, 'gemini');
+        }
+        if ($localAvailable) {
+            $engines[] = 'demucs';
+            $engines[] = 'dsp-fast';
+        }
+
         return new JsonResponse([
-            'available' => $available,
-            'engines' => $available ? ['demucs', 'dsp-fast'] : [],
-            'models' => $available ? ['tiny', 'base', 'small', 'medium', 'large-v3'] : [],
+            'available' => $geminiConfigured || $localAvailable,
+            'provider' => $provider,
+            'geminiConfigured' => $geminiConfigured,
+            'geminiMasked' => $this->gemini->maskedKey(),
+            'localPythonAvailable' => $localAvailable,
+            'engines' => array_values(array_unique($engines)),
+            'models' => $geminiConfigured
+                ? ['gemini-2.5-flash', 'gemini-2.0-flash']
+                : ($localAvailable ? ['tiny', 'base', 'small', 'medium', 'large-v3'] : []),
+        ]);
+    }
+
+    #[Route('/studio/api/gemini-key', name: 'app_studio_api_gemini_key', methods: ['POST'])]
+    public function saveGeminiKey(Request $request): JsonResponse
+    {
+        if (!$this->verifyStudioCsrf($request)) {
+            return new JsonResponse(['error' => 'Jeton de sécurité expiré. Recharge la page.'], 403);
+        }
+
+        $body = json_decode((string) $request->getContent(), true);
+        if (!is_array($body)) {
+            $body = [
+                'apiKey' => $request->request->getString('apiKey'),
+                'clear' => $request->request->getBoolean('clear'),
+            ];
+        }
+
+        if (!empty($body['clear'])) {
+            $this->gemini->clearApiKey();
+            return new JsonResponse([
+                'configured' => $this->gemini->isConfigured(),
+                'masked' => $this->gemini->maskedKey(),
+            ]);
+        }
+
+        $rawKey = trim((string) ($body['apiKey'] ?? ''));
+        if (!preg_match('/^[A-Za-z0-9_-]{20,120}$/', $rawKey)) {
+            return new JsonResponse([
+                'error' => 'Format de clé API Google invalide (vérifie qu’il n’y a pas d’espace ni de retour à la ligne en trop).',
+            ], 422);
+        }
+
+        $this->gemini->saveApiKey($rawKey);
+        return new JsonResponse([
+            'configured' => true,
+            'masked' => $this->gemini->maskedKey(),
         ]);
     }
 
@@ -256,19 +313,16 @@ final class StudioEditorController extends AbstractController
         if (!$this->verifyStudioCsrf($request)) {
             return new JsonResponse(['type' => 'error', 'message' => 'Jeton CSRF invalide.'], 403);
         }
-        $python = $this->resolvePythonBinary();
-        $worker = $this->workerScriptPath();
-        if ($python === null || !is_file($worker)) {
-            return new JsonResponse(['type' => 'error', 'message' => 'Le moteur IA Python local n’est pas installé sur cet ordinateur.'], 503);
-        }
 
         $cfg = [
             'mode' => 'full',
+            'provider' => 'auto',
             'sepEngine' => 'demucs',
             'whisperModel' => 'small',
             'language' => 'auto',
             'referenceLyrics' => '',
             'ext' => 'mp3',
+            'durationSec' => 0,
         ];
         $rawCfg = (string) $request->headers->get('x-ai-config', '');
         if ($rawCfg !== '') {
@@ -279,7 +333,8 @@ final class StudioEditorController extends AbstractController
         }
 
         $mode = in_array($cfg['mode'], ['full', 'separate-only', 'sync-only'], true) ? $cfg['mode'] : 'full';
-        $sepEngine = in_array($cfg['sepEngine'], ['demucs', 'dsp-fast'], true) ? $cfg['sepEngine'] : 'demucs';
+        $providerReq = in_array($cfg['provider'] ?? 'auto', ['auto', 'gemini', 'local'], true) ? (string) $cfg['provider'] : 'auto';
+        $sepEngine = in_array($cfg['sepEngine'], ['demucs', 'dsp-fast', 'browser-dsp'], true) ? $cfg['sepEngine'] : 'demucs';
         $whisperModel = in_array($cfg['whisperModel'], ['tiny', 'base', 'small', 'medium', 'large-v3'], true) ? $cfg['whisperModel'] : 'small';
         $language = in_array($cfg['language'], ['auto', 'fr', 'en', 'es', 'ja', 'ko'], true) ? $cfg['language'] : 'auto';
         $ext = preg_replace('/[^a-z0-9]/i', '', (string) $cfg['ext']) ?: 'mp3';
@@ -289,7 +344,82 @@ final class StudioEditorController extends AbstractController
 
         $payload = $request->getContent();
         if ($payload === '' || strlen($payload) > 55 * 1024 * 1024) {
-            return new JsonResponse(['type' => 'error', 'message' => 'Fichier média vide ou trop volumineux.'], 400);
+            return new JsonResponse(['type' => 'error', 'message' => 'Fichier média vide ou trop volumineux (55 Mo max).'], 400);
+        }
+
+        $useGemini = ($providerReq === 'gemini')
+            || ($providerReq === 'auto' && $this->gemini->isConfigured());
+
+        if ($useGemini) {
+            if (!$this->gemini->isConfigured()) {
+                return new JsonResponse(['type' => 'error', 'message' => 'Configure ta clé API Google Gemini dans l’onglet IA pour lancer la synchronisation automatique.'], 400);
+            }
+
+            $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'karakannou-gemini-'.bin2hex(random_bytes(8));
+            mkdir($tempDir, 0700, true);
+            $inputPath = $tempDir.DIRECTORY_SEPARATOR.'input.'.$ext;
+            file_put_contents($inputPath, $payload);
+
+            $detectedMime = (string) ((new \finfo(FILEINFO_MIME_TYPE))->file($inputPath) ?: 'audio/mpeg');
+            if ($detectedMime === 'application/octet-stream') {
+                $detectedMime = match (strtolower($ext)) {
+                    'wav' => 'audio/wav',
+                    'mp4' => 'video/mp4',
+                    'm4a' => 'audio/mp4',
+                    'ogg' => 'audio/ogg',
+                    'webm' => 'video/webm',
+                    default => 'audio/mpeg',
+                };
+            }
+
+            $probedDur = $this->metadataExtractor->extractDurationSeconds($inputPath, $detectedMime);
+            $durationSec = $probedDur && $probedDur > 0
+                ? (float) $probedDur
+                : max(10.0, (float) ($cfg['durationSec'] ?? 60));
+
+            $refLyrics = trim((string) ($cfg['referenceLyrics'] ?? ''));
+            $geminiService = $this->gemini;
+
+            $response = new StreamedResponse(function () use ($geminiService, $inputPath, $detectedMime, $language, $refLyrics, $durationSec, $tempDir): void {
+                @set_time_limit(0);
+                $emit = static function (array $event): void {
+                    echo json_encode($event, JSON_UNESCAPED_UNICODE)."\n";
+                    @ob_flush();
+                    @flush();
+                };
+                try {
+                    $result = $geminiService->transcribeAndAlign(
+                        $inputPath,
+                        $detectedMime,
+                        $language,
+                        $refLyrics,
+                        $durationSec,
+                        static function (int $pct, string $stage) use ($emit): void {
+                            $emit(['type' => 'progress', 'pct' => $pct, 'stage' => $stage]);
+                        },
+                    );
+                    $emit([
+                        'type' => 'result',
+                        'durationSec' => $durationSec,
+                        'detectedLanguage' => $result['language'],
+                        'hasStems' => false,
+                        'lines' => $result['lines'],
+                    ]);
+                } catch (\Throwable $e) {
+                    $emit(['type' => 'error', 'message' => $e->getMessage()]);
+                } finally {
+                    $this->cleanupDir($tempDir);
+                }
+            });
+            $response->headers->set('Content-Type', 'application/x-ndjson; charset=utf-8');
+            $response->headers->set('Cache-Control', 'no-cache');
+            return $response;
+        }
+
+        $python = $this->resolvePythonBinary();
+        $worker = $this->workerScriptPath();
+        if ($python === null || !is_file($worker)) {
+            return new JsonResponse(['type' => 'error', 'message' => 'Active ta clé API Google Gemini dans l’onglet IA (aucun Python local requis).'], 503);
         }
 
         $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'karakannou-ai-'.bin2hex(random_bytes(8));
@@ -298,7 +428,8 @@ final class StudioEditorController extends AbstractController
         $inputPath = $tempDir.DIRECTORY_SEPARATOR.'input.'.$ext;
         file_put_contents($inputPath, $payload);
 
-        $cmd = [$python, $worker, '--input', $inputPath, '--out-dir', $outDir, '--mode', $mode, '--sep-engine', $sepEngine, '--whisper-model', $whisperModel, '--language', $language];
+        $localSep = $sepEngine === 'demucs' ? 'demucs' : 'dsp-fast';
+        $cmd = [$python, $worker, '--input', $inputPath, '--out-dir', $outDir, '--mode', $mode, '--sep-engine', $localSep, '--whisper-model', $whisperModel, '--language', $language];
         $refLyrics = trim((string) ($cfg['referenceLyrics'] ?? ''));
         if ($refLyrics !== '') {
             $lyricsFile = $tempDir.DIRECTORY_SEPARATOR.'lyrics.txt';

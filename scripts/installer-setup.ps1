@@ -16,7 +16,7 @@ if (-not (Test-Path -LiteralPath $payloadZip)) {
 }
 
 Write-Host '=======================================================' -ForegroundColor Cyan
-Write-Host '  Installation de KarakAnnou Studio (Version 1.1)       ' -ForegroundColor Cyan
+Write-Host '  Installation de KarakAnnou Studio (Version 1.2)       ' -ForegroundColor Cyan
 Write-Host '=======================================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host "Dossier d'installation : $InstallDir" -ForegroundColor Gray
@@ -34,7 +34,8 @@ Write-Host '1/4 - Copie des fichiers de KarakAnnou (veuillez patienter)...' -For
 $preserveRelative = @(
     'ACCES-LOCAL.txt',
     'karakanou-studio/.env.local',
-    'karakanou-studio/var/karakanou.sqlite'
+    'karakanou-studio/var/karakanou.sqlite',
+    'karakanou-studio/var/gemini.key'
 )
 
 $zip = [System.IO.Compression.ZipFile]::OpenRead($payloadZip)
@@ -159,7 +160,7 @@ if (-not $SilentTest) {
     }
 
     Write-Host '4/4 - Installation terminee ! Ouverture de KarakAnnou...' -ForegroundColor Green
-    $msg = "KarakAnnou Studio v1.1 est installe sur votre ordinateur !`r`n`r`n" +
+    $msg = "KarakAnnou Studio v1.2 est installe sur votre ordinateur !`r`n`r`n" +
            "4 raccourcis ont ete places sur votre Bureau :`r`n" +
            " - KarakAnnou (pour lancer l'application)`r`n" +
            " - KarakAnnou - Soiree QR Code (pour inviter des telephones en Wi-Fi)`r`n" +

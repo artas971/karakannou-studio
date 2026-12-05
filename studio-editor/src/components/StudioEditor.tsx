@@ -41,10 +41,13 @@ import type {
   VocalIntent,
 } from '../types/karaoke';
 import {
+  clearGeminiApiKey,
   fetchAiStatus,
   processMediaWithAi,
+  saveGeminiApiKey,
   type AiProcessConfig,
   type AiProgressEvent,
+  type AiStatusResponse,
 } from '../utils/aiClient';
 import { parseRawLyricsToLines, uid } from '../utils/demoGenerator';
 import {
@@ -124,11 +127,23 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
   const studioHost = useMemo(() => getStudioHost(), []);
 
   // AI Automation state
-  const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiStatus, setAiStatus] = useState<AiStatusResponse>({
+    available: false,
+    provider: 'none',
+    geminiConfigured: false,
+    geminiMasked: null,
+    localPythonAvailable: false,
+    engines: ['browser-dsp'],
+    models: [],
+  });
+  const aiAvailable = aiStatus.available;
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [geminiSaving, setGeminiSaving] = useState(false);
+  const [showKeyForm, setShowKeyForm] = useState(false);
   const [autoRunAiOnImport, setAutoRunAiOnImport] = useState(true);
   const [aiConfig, setAiConfig] = useState<Omit<AiProcessConfig, 'fileName'>>({
     mode: 'full',
-    sepEngine: 'demucs',
+    sepEngine: 'browser-dsp',
     whisperModel: 'small',
     language: 'auto',
     referenceLyrics: '',
@@ -177,10 +192,18 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
     setTapCursor({ lineIdx: 0, wordIdx: 0 });
   }, [project]);
 
-  // Check local AI worker availability
-  useEffect(() => {
-    void fetchAiStatus().then((st) => setAiAvailable(st.available));
+  // Check Google Gemini & local AI worker availability
+  const refreshAiStatus = useCallback(async () => {
+    const st = await fetchAiStatus();
+    setAiStatus(st);
+    if (!st.localPythonAvailable) {
+      setAiConfig((c) => (c.sepEngine === 'demucs' ? { ...c, sepEngine: 'browser-dsp' } : c));
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshAiStatus();
+  }, [refreshAiStatus]);
 
   // Load media Blob + AI stems from IndexedDB and compute waveform
   useEffect(() => {
@@ -483,10 +506,12 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
     setAiProgress({ pct: 2, stage: 'Initialisation du moteur IA...' });
 
     try {
+      const baseForDur = overrideProject ?? draftRef.current;
       const res = await processMediaWithAi(
         sourceBlob,
-        { ...aiConfig, fileName },
+        { ...aiConfig, fileName, durationSec: baseForDur.durationSec },
         (p) => setAiProgress(p),
+        aiStatus,
       );
 
       const base = overrideProject ?? draftRef.current;
@@ -805,14 +830,32 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
 
   return (
     <div className="studio-layout">
-      {/* Hidden backing media & AI stems elements */}
+      {/* Off-screen rendered video (keeps Chromium decoding frames live for Canvas preview) */}
       {draft.mediaType === 'video' && mediaUrl && (
         <video
           ref={videoRef}
           src={mediaUrl}
           muted={Boolean(instrumentalUrl)}
           playsInline
-          style={{ display: 'none' }}
+          preload="auto"
+          onLoadedData={() => {
+            if (videoRef.current && videoRef.current.currentTime === 0) {
+              try {
+                videoRef.current.currentTime = 0.01;
+              } catch {
+                // ignore seek error on initial frame
+              }
+            }
+          }}
+          style={{
+            position: 'fixed',
+            top: -9999,
+            left: -9999,
+            width: 16,
+            height: 9,
+            opacity: 0.001,
+            pointerEvents: 'none',
+          }}
           onEnded={() => setIsPlaying(false)}
         />
       )}
@@ -1308,14 +1351,128 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                   }}
                 >
                   <div className="section-label" style={{ marginBottom: 0 }}>
-                    Moteur IA Local
+                    Moteur IA Karaoké
                   </div>
                   <span
                     className={`badge ${aiAvailable ? 'badge-ready' : 'badge-fix'}`}
                   >
-                    {aiAvailable ? '🟢 Prêt (Demucs + Whisper)' : '⚠️ Hors ligne'}
+                    {aiStatus.geminiConfigured
+                      ? '🟢 Google Gemini IA prêt'
+                      : aiStatus.localPythonAvailable
+                        ? '🟢 IA Locale (Demucs + Whisper)'
+                        : '⚙️ Clé Gemini requise'}
                   </span>
                 </div>
+
+                {/* Private Google Gemini API key card (saved locally in var/gemini.key, never in Git) */}
+                {studioHost.embedded && (
+                  <div
+                    style={{
+                      marginBottom: 10,
+                      padding: 9,
+                      borderRadius: 9,
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
+                      fontSize: 11.5,
+                    }}
+                  >
+                    {aiStatus.geminiConfigured && !showKeyForm ? (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <span style={{ color: '#7dd3fc' }}>
+                          Clé Google active : <strong>{aiStatus.geminiMasked}</strong>
+                        </span>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ padding: '3px 7px', fontSize: 10.5 }}
+                            onClick={() => setShowKeyForm(true)}
+                          >
+                            Changer
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            style={{ padding: '3px 7px', fontSize: 10.5 }}
+                            onClick={async () => {
+                              await clearGeminiApiKey();
+                              await refreshAiStatus();
+                            }}
+                          >
+                            Retirer
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ color: '#cbd5e1', fontWeight: 600 }}>
+                          Activer l’IA Google Gemini (privé sur ce PC)
+                        </div>
+                        <div style={{ display: 'flex', gap: 5 }}>
+                          <input
+                            type="password"
+                            className="input"
+                            placeholder="Coller la clé API Google (AIza...)"
+                            value={geminiKeyInput}
+                            onChange={(e) => setGeminiKeyInput(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-cyan btn-sm"
+                            disabled={geminiSaving || !geminiKeyInput.trim()}
+                            onClick={async () => {
+                              setGeminiSaving(true);
+                              setAiError(null);
+                              try {
+                                await saveGeminiApiKey(geminiKeyInput);
+                                setGeminiKeyInput('');
+                                setShowKeyForm(false);
+                                await refreshAiStatus();
+                                setAiDetectedInfo('Clé API Google Gemini activée ! Vous pouvez tester de A à Z.');
+                              } catch (err) {
+                                setAiError(err instanceof Error ? err.message : 'Clé invalide.');
+                              } finally {
+                                setGeminiSaving(false);
+                              }
+                            }}
+                          >
+                            Activer
+                          </button>
+                        </div>
+                        <label
+                          className="btn btn-sm"
+                          style={{ width: '100%', cursor: 'pointer' }}
+                          title="Importer un fichier .txt contenant la clé API Google Gemini"
+                        >
+                          <Upload size={12} /> Importer un fichier clé (.txt)
+                          <input
+                            type="file"
+                            accept=".txt,.key"
+                            style={{ display: 'none' }}
+                            onChange={async (ev) => {
+                              const f = ev.target.files?.[0];
+                              ev.target.value = '';
+                              if (!f) return;
+                              setGeminiSaving(true);
+                              setAiError(null);
+                              try {
+                                const txt = (await f.text()).trim();
+                                await saveGeminiApiKey(txt);
+                                setShowKeyForm(false);
+                                await refreshAiStatus();
+                                setAiDetectedInfo('Fichier clé Google Gemini importé et activé !');
+                              } catch (err) {
+                                setAiError(err instanceof Error ? err.message : 'Fichier clé invalide.');
+                              } finally {
+                                setGeminiSaving(false);
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <label className="btn btn-primary" style={{ width: '100%' }}>
                   <Wand2 size={14} /> Import Magique 1-Clic (MP3 / MP4)
@@ -1435,8 +1592,13 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                       }))
                     }
                   >
-                    <option value="demucs">Hybrid Demucs (Studio)</option>
-                    <option value="dsp-fast">Filtre Rapide (&lt; 2s)</option>
+                    <option value="browser-dsp">Réduction Vocale Rapide (Navigateur)</option>
+                    {aiStatus.localPythonAvailable && (
+                      <option value="demucs">Hybrid Demucs (Local Studio)</option>
+                    )}
+                    {aiStatus.localPythonAvailable && (
+                      <option value="dsp-fast">Filtre Python (&lt; 2s)</option>
+                    )}
                   </select>
                 </div>
 
@@ -1505,7 +1667,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                   type="button"
                   className="btn btn-cyan"
                   style={{ width: '100%', marginTop: 10 }}
-                  disabled={!aiAvailable || aiProgress !== null}
+                  disabled={(!aiAvailable && aiConfig.mode !== 'separate-only') || aiProgress !== null}
                   onClick={async () => {
                     const bId =
                       draft.mediaType === 'video' ? draft.videoBlobId : draft.audioBlobId;
@@ -1845,8 +2007,15 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
 
         {/* Canvas Monitor & Transport */}
         <div className="monitor-stage">
-          <div ref={canvasBoxRef} className="canvas-frame">
-            <canvas ref={canvasRef} width={1280} height={720} />
+          <div className="canvas-stage-wrap">
+            <div ref={canvasBoxRef} className="canvas-frame">
+              <span className="canvas-live-badge">
+                {draft.mediaType === 'video' && mediaUrl
+                  ? '🎬 Aperçu Vidéo + Sous-titres en direct'
+                  : '🎤 Aperçu Karaoké + Sous-titres en direct'}
+              </span>
+              <canvas ref={canvasRef} width={1280} height={720} />
+            </div>
           </div>
 
           <div className="transport-bar">

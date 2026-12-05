@@ -2,13 +2,13 @@
 
 Un studio de karaoké en français, local-first et prêt à l’emploi : une interface corail et charbon, un thème clair, des morceaux jouables, un lecteur karaoké complet et des soirées locales partageables par QR Code. Tout fonctionne dans ce dossier, sans modifier votre installation Windows.
 
-## Téléchargement rapide Windows (v1.0 — aucun outil à installer)
+## Téléchargement rapide Windows (v1.1 — aucun outil à installer)
 
-Pour tester KarakAnnou en 1 clic sur Windows (PHP 8.5 portable, dépendances et 8 pistes de démonstration inclus) :
+Pour tester KarakAnnou en 1 clic sur Windows (PHP 8.5 portable, dépendances, **Studio Éditeur Karaoké façon KaraFun** et 8 pistes de démonstration inclus) :
 
-- **Installeur Windows recommandé (.exe)** : [Installer-KarakAnnou-v1.0.exe](https://github.com/artas971/karakannou-studio/releases/download/v1.0.0/Installer-KarakAnnou-v1.0.exe) — installe KarakAnnou dans votre session utilisateur, ajoute les raccourcis sur le Bureau et ouvre automatiquement le navigateur.
-- **Archive portable de secours (.zip)** : [KarakAnnou-v1.0-Portable.zip](https://github.com/artas971/karakannou-studio/releases/download/v1.0.0/KarakAnnou-v1.0-Portable.zip) — à décompresser puis lancer via `DEMARRER.cmd`.
-- **Page de la version v1.0.0** : https://github.com/artas971/karakannou-studio/releases/tag/v1.0.0
+- **Installeur Windows recommandé (.exe)** : [Installer-KarakAnnou-v1.1.exe](https://github.com/artas971/karakannou-studio/releases/download/v1.1.0/Installer-KarakAnnou-v1.1.exe) — installe KarakAnnou dans votre session utilisateur, ajoute les raccourcis sur le Bureau et ouvre automatiquement le navigateur.
+- **Archive portable de secours (.zip)** : [KarakAnnou-v1.1-Portable.zip](https://github.com/artas971/karakannou-studio/releases/download/v1.1.0/KarakAnnou-v1.1-Portable.zip) — à décompresser puis lancer via `DEMARRER.cmd`.
+- **Page de la version v1.1.0** : https://github.com/artas971/karakannou-studio/releases/tag/v1.1.0
 
 ## Essayer depuis le code source
 

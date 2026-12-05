@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="KarakAnnou Studio — Éditeur de karaoké, synchronisation paroles, maintenance et export vidéo 60 fps.">
+    <title>Studio Éditeur · KarakAnnou</title>
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assets/studio/studio-app.css">
+</head>
+<body>
+    <div id="studio-root"
+         data-api-base="/studio/api"
+         data-csrf="{{ csrf_token('studio_api') }}"
+         data-can-publish="{{ can_publish ? '1' : '0' }}"
+         data-is-admin="{{ is_granted('ROLE_ADMIN') ? '1' : '0' }}"
+         data-return-url="/catalogue"
+         data-admin-url="/admin"></div>
+    <script type="module" src="/assets/studio/studio-app.js"></script>
+</body>
+</html>

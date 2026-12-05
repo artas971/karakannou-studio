@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = '1.0'
+    [string]$Version = '1.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,7 +63,7 @@ ordinateur" apparait la premiere fois, cliquez sur
     # 2. Scripts folder (only runtime scripts)
     $scriptsDest = Join-Path $payloadFolder 'scripts'
     New-Item -ItemType Directory -Path $scriptsDest -Force | Out-Null
-    foreach ($sf in @('bootstrap-local.php', 'generate-demo.py', 'install-runtime.ps1', 'start-local.ps1', 'stop-local.ps1')) {
+    foreach ($sf in @('bootstrap-local.php', 'generate-demo.py', 'ai_karaoke_worker.py', 'install-runtime.ps1', 'start-local.ps1', 'stop-local.ps1')) {
         Copy-Item -LiteralPath (Join-Path $projectRoot "scripts\$sf") -Destination $scriptsDest -Force
     }
 

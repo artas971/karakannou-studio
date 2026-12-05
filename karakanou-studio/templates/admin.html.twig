@@ -1,6 +1,12 @@
 {% extends 'base.html.twig' %}{% import 'components/ui.html.twig' as ui %}
 {% block title %}Administration{% endblock %}{% block body %}
-<div class="page-heading"><div><p class="eyebrow">DERRIÈRE LA SCÈNE</p><h1>Le studio de contrôle<span class="accent-text">.</span></h1><p>La collection, les membres et l’activité de KarakAnnou.</p></div><span class="pill">{{ ui.icon('shield') }}ADMINISTRATEUR</span></div>
+<div class="page-heading">
+    <div><p class="eyebrow">DERRIÈRE LA SCÈNE</p><h1>Le studio de contrôle<span class="accent-text">.</span></h1><p>La collection, les membres et l’activité de KarakAnnou.</p></div>
+    <div class="room-topbar-actions">
+        <a class="button button-primary button-small" href="/studio">{{ ui.icon('sliders') }}Ouvrir le Studio Éditeur</a>
+        <span class="pill">{{ ui.icon('shield') }}ADMINISTRATEUR</span>
+    </div>
+</div>
 
 <div class="stat-grid">
     <div class="stat-card"><span class="feature-icon">{{ ui.icon('users') }}</span><strong>{{ stats.users }}</strong><span>Membres</span></div>

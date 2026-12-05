@@ -24,7 +24,7 @@ security:
         ROLE_ADMIN: ROLE_USER
     access_control:
         - { path: '^/admin', roles: ROLE_ADMIN }
-        - { path: '^/(compte|favoris|playlists|soirees|rejoindre|abonnement/)', roles: ROLE_USER }
+        - { path: '^/(compte|favoris|playlists|soirees|rejoindre|abonnement/|studio)', roles: ROLE_USER }
 
 when@test:
     security:

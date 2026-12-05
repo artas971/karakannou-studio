@@ -61,6 +61,8 @@ session.cookie_httponly=1
 session.cookie_samesite=Lax
 post_max_size=55M
 upload_max_filesize=50M
+opcache.enable=0
+opcache.enable_cli=0
 "@ | Set-Content -LiteralPath (Join-Path $runtimePath 'php.ini') -Encoding utf8
 & (Join-Path $runtimePath 'php.exe') -v
 if ($LASTEXITCODE -ne 0) { throw 'Le runtime PHP ne démarre pas.' }

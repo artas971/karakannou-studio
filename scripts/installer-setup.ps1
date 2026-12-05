@@ -107,6 +107,8 @@ session.cookie_httponly=1
 session.cookie_samesite=Lax
 post_max_size=55M
 upload_max_filesize=50M
+opcache.enable=0
+opcache.enable_cli=0
 "@
 [System.IO.File]::WriteAllText((Join-Path $phpDir 'php.ini'), $iniContent, (New-Object System.Text.UTF8Encoding($false)))
 

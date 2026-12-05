@@ -16,7 +16,7 @@ function Sync-PortablePhpIni {
     $needsWrite = -not (Test-Path -LiteralPath $iniPath)
     if (-not $needsWrite) {
         $existing = Get-Content -LiteralPath $iniPath -Raw -ErrorAction SilentlyContinue
-        if ($existing -notlike "*extension_dir=`"$extDir`"*") { $needsWrite = $true }
+        if ($existing -notlike "*extension_dir=`"$extDir`"*" -or $existing -notlike "*opcache.enable=0*") { $needsWrite = $true }
     }
     if ($needsWrite) {
         $iniContent = @"
@@ -51,6 +51,8 @@ session.cookie_httponly=1
 session.cookie_samesite=Lax
 post_max_size=55M
 upload_max_filesize=50M
+opcache.enable=0
+opcache.enable_cli=0
 "@
         [System.IO.File]::WriteAllText($iniPath, $iniContent, (New-Object System.Text.UTF8Encoding($false)))
     }

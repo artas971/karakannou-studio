@@ -14,6 +14,8 @@ export interface RenderFrameOptions {
   project: KaraokeProject;
   videoEl?: HTMLVideoElement | null;
   imageCache: Map<string, HTMLImageElement>;
+  /** When true, leave the canvas background transparent so the native <video> layered underneath renders directly. */
+  transparentVideoBg?: boolean;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -794,6 +796,7 @@ export function renderKaraokeFrame({
   project,
   videoEl,
   imageCache,
+  transparentVideoBg = false,
 }: RenderFrameOptions): void {
   const style = project.style;
   ctx.clearRect(0, 0, width, height);
@@ -805,7 +808,9 @@ export function renderKaraokeFrame({
   }
 
   let drewBackground = false;
-  if (project.mediaType === 'video' && videoEl && videoEl.readyState >= 2) {
+  if (project.mediaType === 'video' && transparentVideoBg) {
+    drewBackground = true;
+  } else if (project.mediaType === 'video' && videoEl && videoEl.readyState >= 2) {
     drawCoverImage(
       ctx,
       videoEl,

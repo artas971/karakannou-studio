@@ -141,8 +141,8 @@ final class StudioEditorController extends AbstractController
         }
 
         $file = $request->files->get('media');
-        if (!$file instanceof UploadedFile || !$file->isValid() || $file->getSize() > 50 * 1024 * 1024) {
-            return new JsonResponse(['error' => 'Fichier média invalide ou supérieur à 50 Mo.'], 422);
+        if (!$file instanceof UploadedFile || !$file->isValid() || $file->getSize() > 500 * 1024 * 1024) {
+            return new JsonResponse(['error' => 'Fichier média invalide ou supérieur à 500 Mo.'], 422);
         }
 
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file->getPathname());
@@ -244,6 +244,7 @@ final class StudioEditorController extends AbstractController
             'available' => $geminiConfigured || $localAvailable,
             'provider' => $provider,
             'geminiConfigured' => $geminiConfigured,
+            'geminiKeyKind' => $this->gemini->keyKind(),
             'geminiMasked' => $this->gemini->maskedKey(),
             'localPythonAvailable' => $localAvailable,
             'engines' => array_values(array_unique($engines)),
@@ -272,20 +273,27 @@ final class StudioEditorController extends AbstractController
             $this->gemini->clearApiKey();
             return new JsonResponse([
                 'configured' => $this->gemini->isConfigured(),
+                'kind' => $this->gemini->keyKind(),
                 'masked' => $this->gemini->maskedKey(),
             ]);
         }
 
         $rawKey = trim((string) ($body['apiKey'] ?? ''));
-        if (!preg_match('/^[A-Za-z0-9_-]{20,120}$/', $rawKey)) {
+        if (!preg_match('/^[A-Za-z0-9._-]{20,180}$/', $rawKey)) {
             return new JsonResponse([
-                'error' => 'Format de clé API Google invalide (vérifie qu’il n’y a pas d’espace ni de retour à la ligne en trop).',
+                'error' => 'Format de clé API Google invalide (formats acceptés : AIza... ou AQ.Ab... sans espaces).',
+            ], 422);
+        }
+        if (str_starts_with($rawKey, 'AQ') && !str_starts_with($rawKey, 'AQ.')) {
+            return new JsonResponse([
+                'error' => 'Ta clé Vertex AI doit conserver le point après « AQ » (ex : AQ.Ab8RN...). Recolle-la en entier.',
             ], 422);
         }
 
         $this->gemini->saveApiKey($rawKey);
         return new JsonResponse([
             'configured' => true,
+            'kind' => $this->gemini->keyKind(),
             'masked' => $this->gemini->maskedKey(),
         ]);
     }
@@ -342,9 +350,38 @@ final class StudioEditorController extends AbstractController
             $ext = 'mp3';
         }
 
-        $payload = $request->getContent();
-        if ($payload === '' || strlen($payload) > 55 * 1024 * 1024) {
-            return new JsonResponse(['type' => 'error', 'message' => 'Fichier média vide ou trop volumineux (55 Mo max).'], 400);
+        $maxBytes = 500 * 1024 * 1024;
+        $contentLength = (int) $request->headers->get('Content-Length', '0');
+        if ($contentLength > $maxBytes) {
+            return new JsonResponse(['type' => 'error', 'message' => 'Fichier média trop volumineux (500 Mo max).'], 413);
+        }
+
+        $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'karakannou-ai-'.bin2hex(random_bytes(8));
+        $outDir = $tempDir.DIRECTORY_SEPARATOR.'out';
+        mkdir($outDir, 0700, true);
+        $inputPath = $tempDir.DIRECTORY_SEPARATOR.'input.'.$ext;
+
+        $writtenBytes = 0;
+        $inStream = $request->getContent(true);
+        $outFp = fopen($inputPath, 'wb');
+        if (is_resource($inStream) && is_resource($outFp)) {
+            $copied = stream_copy_to_stream($inStream, $outFp, $maxBytes + 1);
+            fclose($outFp);
+            $writtenBytes = is_int($copied) ? $copied : 0;
+        } else {
+            if (is_resource($outFp)) {
+                fclose($outFp);
+            }
+            $raw = (string) $request->getContent();
+            $writtenBytes = strlen($raw);
+            if ($writtenBytes > 0 && $writtenBytes <= $maxBytes) {
+                file_put_contents($inputPath, $raw);
+            }
+        }
+
+        if ($writtenBytes <= 0 || $writtenBytes > $maxBytes) {
+            $this->cleanupDir($tempDir);
+            return new JsonResponse(['type' => 'error', 'message' => 'Fichier média vide ou supérieur à 500 Mo.'], 400);
         }
 
         $useGemini = ($providerReq === 'gemini')
@@ -352,13 +389,9 @@ final class StudioEditorController extends AbstractController
 
         if ($useGemini) {
             if (!$this->gemini->isConfigured()) {
+                $this->cleanupDir($tempDir);
                 return new JsonResponse(['type' => 'error', 'message' => 'Configure ta clé API Google Gemini dans l’onglet IA pour lancer la synchronisation automatique.'], 400);
             }
-
-            $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'karakannou-gemini-'.bin2hex(random_bytes(8));
-            mkdir($tempDir, 0700, true);
-            $inputPath = $tempDir.DIRECTORY_SEPARATOR.'input.'.$ext;
-            file_put_contents($inputPath, $payload);
 
             $detectedMime = (string) ((new \finfo(FILEINFO_MIME_TYPE))->file($inputPath) ?: 'audio/mpeg');
             if ($detectedMime === 'application/octet-stream') {
@@ -419,14 +452,9 @@ final class StudioEditorController extends AbstractController
         $python = $this->resolvePythonBinary();
         $worker = $this->workerScriptPath();
         if ($python === null || !is_file($worker)) {
+            $this->cleanupDir($tempDir);
             return new JsonResponse(['type' => 'error', 'message' => 'Active ta clé API Google Gemini dans l’onglet IA (aucun Python local requis).'], 503);
         }
-
-        $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'karakannou-ai-'.bin2hex(random_bytes(8));
-        $outDir = $tempDir.DIRECTORY_SEPARATOR.'out';
-        mkdir($outDir, 0700, true);
-        $inputPath = $tempDir.DIRECTORY_SEPARATOR.'input.'.$ext;
-        file_put_contents($inputPath, $payload);
 
         $localSep = $sepEngine === 'demucs' ? 'demucs' : 'dsp-fast';
         $cmd = [$python, $worker, '--input', $inputPath, '--out-dir', $outDir, '--mode', $mode, '--sep-engine', $localSep, '--whisper-model', $whisperModel, '--language', $language];

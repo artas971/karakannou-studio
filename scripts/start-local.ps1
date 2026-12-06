@@ -16,7 +16,7 @@ function Sync-PortablePhpIni {
     $needsWrite = -not (Test-Path -LiteralPath $iniPath)
     if (-not $needsWrite) {
         $existing = Get-Content -LiteralPath $iniPath -Raw -ErrorAction SilentlyContinue
-        if ($existing -notlike "*extension_dir=`"$extDir`"*" -or $existing -notlike "*opcache.enable=0*") { $needsWrite = $true }
+        if ($existing -notlike "*extension_dir=`"$extDir`"*" -or $existing -notlike "*opcache.enable=0*" -or $existing -notlike "*upload_max_filesize=512M*") { $needsWrite = $true }
     }
     if ($needsWrite) {
         $iniContent = @"
@@ -24,8 +24,8 @@ function Sync-PortablePhpIni {
 engine=On
 short_open_tag=Off
 expose_php=Off
-max_execution_time=30
-memory_limit=512M
+max_execution_time=300
+memory_limit=1024M
 error_reporting=E_ALL
 display_errors=Off
 display_startup_errors=Off
@@ -49,8 +49,8 @@ session.use_strict_mode=1
 session.use_only_cookies=1
 session.cookie_httponly=1
 session.cookie_samesite=Lax
-post_max_size=55M
-upload_max_filesize=50M
+post_max_size=520M
+upload_max_filesize=512M
 opcache.enable=0
 opcache.enable_cli=0
 "@

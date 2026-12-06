@@ -113,6 +113,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
   const [rawLyricsInput, setRawLyricsInput] = useState('');
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [videoDecodeError, setVideoDecodeError] = useState(false);
   const [instrumentalUrl, setInstrumentalUrl] = useState<string | null>(null);
   const [vocalsUrl, setVocalsUrl] = useState<string | null>(null);
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -218,6 +219,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
         if (active && mainBlob) {
           const u = URL.createObjectURL(mainBlob);
           urls.push(u);
+          setVideoDecodeError(false);
           setMediaUrl(u);
         } else if (active) {
           setMediaUrl(null);
@@ -338,6 +340,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
             project: proj,
             videoEl: videoRef.current,
             imageCache: imageCacheRef.current,
+            transparentVideoBg: Boolean(proj.mediaType === 'video' && mediaUrl && !videoDecodeError),
           });
         }
       }
@@ -347,7 +350,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, mediaUrl, instrumentalUrl, playbackRate]);
+  }, [isPlaying, mediaUrl, instrumentalUrl, playbackRate, videoDecodeError]);
 
   const getActiveMediaElements = useCallback(() => {
     const list: HTMLMediaElement[] = [];
@@ -830,35 +833,6 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
 
   return (
     <div className="studio-layout">
-      {/* Off-screen rendered video (keeps Chromium decoding frames live for Canvas preview) */}
-      {draft.mediaType === 'video' && mediaUrl && (
-        <video
-          ref={videoRef}
-          src={mediaUrl}
-          muted={Boolean(instrumentalUrl)}
-          playsInline
-          preload="auto"
-          onLoadedData={() => {
-            if (videoRef.current && videoRef.current.currentTime === 0) {
-              try {
-                videoRef.current.currentTime = 0.01;
-              } catch {
-                // ignore seek error on initial frame
-              }
-            }
-          }}
-          style={{
-            position: 'fixed',
-            top: -9999,
-            left: -9999,
-            width: 16,
-            height: 9,
-            opacity: 0.001,
-            pointerEvents: 'none',
-          }}
-          onEnded={() => setIsPlaying(false)}
-        />
-      )}
       {draft.mediaType !== 'video' && mediaUrl && !instrumentalUrl && (
         <audio
           ref={audioRef}
@@ -1357,14 +1331,16 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                     className={`badge ${aiAvailable ? 'badge-ready' : 'badge-fix'}`}
                   >
                     {aiStatus.geminiConfigured
-                      ? '🟢 Google Gemini IA prêt'
+                      ? aiStatus.geminiKeyKind === 'vertex'
+                        ? '🟢 Google Vertex AI prêt'
+                        : '🟢 Google Gemini IA prêt'
                       : aiStatus.localPythonAvailable
                         ? '🟢 IA Locale (Demucs + Whisper)'
-                        : '⚙️ Clé Gemini requise'}
+                        : '⚙️ Clé Google requise'}
                   </span>
                 </div>
 
-                {/* Private Google Gemini API key card (saved locally in var/gemini.key, never in Git) */}
+                {/* Private Google Gemini / Vertex AI API key card (saved locally in var/gemini.key, never in Git) */}
                 {studioHost.embedded && (
                   <div
                     style={{
@@ -1377,42 +1353,63 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                     }}
                   >
                     {aiStatus.geminiConfigured && !showKeyForm ? (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                        <span style={{ color: '#7dd3fc' }}>
-                          Clé Google active : <strong>{aiStatus.geminiMasked}</strong>
-                        </span>
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            style={{ padding: '3px 7px', fontSize: 10.5 }}
-                            onClick={() => setShowKeyForm(true)}
-                          >
-                            Changer
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            style={{ padding: '3px 7px', fontSize: 10.5 }}
-                            onClick={async () => {
-                              await clearGeminiApiKey();
-                              await refreshAiStatus();
-                            }}
-                          >
-                            Retirer
-                          </button>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <span style={{ color: '#7dd3fc' }}>
+                            {aiStatus.geminiKeyKind === 'vertex' ? 'Clé Vertex AI :' : 'Clé Google active :'}{' '}
+                            <strong>{aiStatus.geminiMasked}</strong>
+                          </span>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ padding: '3px 7px', fontSize: 10.5 }}
+                              onClick={() => setShowKeyForm(true)}
+                            >
+                              Changer
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              style={{ padding: '3px 7px', fontSize: 10.5 }}
+                              onClick={async () => {
+                                await clearGeminiApiKey();
+                                await refreshAiStatus();
+                              }}
+                            >
+                              Retirer
+                            </button>
+                          </div>
                         </div>
+                        {aiStatus.geminiKeyKind === 'unknown' &&
+                          aiStatus.geminiMasked?.startsWith('AQ') &&
+                          !aiStatus.geminiMasked?.startsWith('AQ.') && (
+                            <div
+                              style={{
+                                padding: '6px 8px',
+                                borderRadius: 7,
+                                background: 'rgba(245, 158, 11, 0.16)',
+                                border: '1px solid rgba(245, 158, 11, 0.4)',
+                                color: '#fde68a',
+                                fontSize: 11,
+                                lineHeight: 1.35,
+                              }}
+                            >
+                              ⚠️ Il manque le point après <strong>AQ</strong> (ex : <code>AQ.Ab...</code>).
+                              Clique sur <strong>Changer</strong> et recolle ta clé Vertex AI en entier.
+                            </div>
+                          )}
                       </div>
                     ) : (
                       <div style={{ display: 'grid', gap: 6 }}>
                         <div style={{ color: '#cbd5e1', fontWeight: 600 }}>
-                          Activer l’IA Google Gemini (privé sur ce PC)
+                          Activer l’IA Google (AI Studio <code>AIza...</code> ou Vertex AI <code>AQ.Ab...</code>)
                         </div>
                         <div style={{ display: 'flex', gap: 5 }}>
                           <input
                             type="password"
                             className="input"
-                            placeholder="Coller la clé API Google (AIza...)"
+                            placeholder="Coller la clé (AIza... ou AQ.Ab...)"
                             value={geminiKeyInput}
                             onChange={(e) => setGeminiKeyInput(e.target.value)}
                           />
@@ -1428,7 +1425,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                                 setGeminiKeyInput('');
                                 setShowKeyForm(false);
                                 await refreshAiStatus();
-                                setAiDetectedInfo('Clé API Google Gemini activée ! Vous pouvez tester de A à Z.');
+                                setAiDetectedInfo('Clé API Google activée ! Vous pouvez tester de A à Z.');
                               } catch (err) {
                                 setAiError(err instanceof Error ? err.message : 'Clé invalide.');
                               } finally {
@@ -1442,7 +1439,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                         <label
                           className="btn btn-sm"
                           style={{ width: '100%', cursor: 'pointer' }}
-                          title="Importer un fichier .txt contenant la clé API Google Gemini"
+                          title="Importer un fichier .txt contenant la clé API Google (AIza... ou AQ.Ab...)"
                         >
                           <Upload size={12} /> Importer un fichier clé (.txt)
                           <input
@@ -1460,7 +1457,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                                 await saveGeminiApiKey(txt);
                                 setShowKeyForm(false);
                                 await refreshAiStatus();
-                                setAiDetectedInfo('Fichier clé Google Gemini importé et activé !');
+                                setAiDetectedInfo('Fichier clé Google importé et activé !');
                               } catch (err) {
                                 setAiError(err instanceof Error ? err.message : 'Fichier clé invalide.');
                               } finally {
@@ -1475,7 +1472,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                 )}
 
                 <label className="btn btn-primary" style={{ width: '100%' }}>
-                  <Wand2 size={14} /> Import Magique 1-Clic (MP3 / MP4)
+                  <Wand2 size={14} /> Import Magique 1-Clic (MP3 / MP4 jusqu’à 500 Mo)
                   <input
                     type="file"
                     accept="audio/*,video/*"
@@ -2011,9 +2008,36 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
             <div ref={canvasBoxRef} className="canvas-frame">
               <span className="canvas-live-badge">
                 {draft.mediaType === 'video' && mediaUrl
-                  ? '🎬 Aperçu Vidéo + Sous-titres en direct'
+                  ? videoDecodeError
+                    ? '⚠️ Codec vidéo non décodé (convertir en MP4 H.264)'
+                    : '🎬 Aperçu Vidéo + Sous-titres en direct'
                   : '🎤 Aperçu Karaoké + Sous-titres en direct'}
               </span>
+              {draft.mediaType === 'video' && mediaUrl && (
+                <video
+                  ref={videoRef}
+                  src={mediaUrl}
+                  muted={Boolean(instrumentalUrl)}
+                  playsInline
+                  preload="auto"
+                  onLoadedData={() => {
+                    setVideoDecodeError(false);
+                    if (videoRef.current && videoRef.current.currentTime === 0) {
+                      try {
+                        videoRef.current.currentTime = 0.05;
+                      } catch {
+                        // ignore initial seek error
+                      }
+                    }
+                  }}
+                  onError={() => setVideoDecodeError(true)}
+                  onEnded={() => setIsPlaying(false)}
+                  style={{
+                    filter: draft.style.bgBlurPx > 0 ? `blur(${draft.style.bgBlurPx}px)` : undefined,
+                    transform: draft.style.bgBlurPx > 0 ? 'scale(1.04)' : undefined,
+                  }}
+                />
+              )}
               <canvas ref={canvasRef} width={1280} height={720} />
             </div>
           </div>

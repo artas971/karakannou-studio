@@ -203,7 +203,14 @@ final class StudioEditorIntegrationTest extends WebTestCase
         ], json_encode(['apiKey' => 'short'], JSON_THROW_ON_ERROR));
         self::assertResponseStatusCodeSame(422);
 
-        // Saves valid key privately and never leaks full key on ai-status
+        // Rejects Vertex AI key missing the dot after AQ
+        $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_CSRF_TOKEN' => $csrf,
+        ], json_encode(['apiKey' => 'AQAb8RNDemoTestKey1234567890ABCD'], JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(422);
+
+        // Saves valid AI Studio key privately and never leaks full key on ai-status
         $fakeKey = 'AIzaSyDemoTestKey1234567890ABCD';
         $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
             'CONTENT_TYPE' => 'application/json',
@@ -219,7 +226,25 @@ final class StudioEditorIntegrationTest extends WebTestCase
         self::assertTrue($status['available']);
         self::assertTrue($status['geminiConfigured']);
         self::assertSame('gemini', $status['provider']);
-        self::assertSame('AIza••••ABCD', $status['geminiMasked']);
+        self::assertSame('aistudio', $status['geminiKeyKind']);
+        self::assertSame('AIzaS••••ABCD', $status['geminiMasked']);
+
+        // Saves valid Vertex AI Express Mode key (AQ.Ab...) and detects kind=vertex
+        $vertexKey = 'AQ.Ab8RNDemoTestKey1234567890ABCD';
+        $this->browser->request('POST', '/studio/api/gemini-key', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_CSRF_TOKEN' => $csrf,
+        ], json_encode(['apiKey' => $vertexKey], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+
+        $this->browser->request('GET', '/studio/api/ai-status');
+        self::assertResponseIsSuccessful();
+        $rawVertexStatus = (string) $this->browser->getResponse()->getContent();
+        self::assertStringNotContainsString($vertexKey, $rawVertexStatus);
+        $vertexStatus = json_decode($rawVertexStatus, true, 512, JSON_THROW_ON_ERROR);
+        self::assertTrue($vertexStatus['available']);
+        self::assertSame('vertex', $vertexStatus['geminiKeyKind']);
+        self::assertSame('AQ.Ab••••ABCD', $vertexStatus['geminiMasked']);
 
         // Clear key cleanly
         $this->browser->request('POST', '/studio/api/gemini-key', [], [], [

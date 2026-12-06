@@ -1,12 +1,13 @@
 import { saveBlob } from '../storage/db';
 import type { KaraokeLine } from '../types/karaoke';
 import { getStudioHost } from './studioHost';
-import { separateVocalsInBrowser } from './vocalRemover';
+import { prepareBrowserAudioForAi } from './vocalRemover';
 
 export interface AiStatusResponse {
   available: boolean;
   provider?: 'gemini' | 'local' | 'none';
   geminiConfigured?: boolean;
+  geminiKeyKind?: 'vertex' | 'aistudio' | 'unknown' | 'none';
   geminiMasked?: string | null;
   localPythonAvailable?: boolean;
   engines: ('gemini' | 'browser-dsp' | 'demucs' | 'dsp-fast')[];
@@ -132,28 +133,52 @@ export async function processMediaWithAi(
   let browserInstBlobId: string | undefined;
   let browserVocBlobId: string | undefined;
   let browserDur = config.durationSec || 30;
+  let aiUploadBlob: Blob = mediaBlob;
+  let aiUploadExt: string | null = null;
 
-  // Step 1: Fast browser DSP vocal separation (works offline on every PC without Python/Demucs!)
-  if ((config.mode === 'full' || config.mode === 'separate-only') && useBrowserSep) {
-    onProgress({ pct: 6, stage: 'Réduction vocale stéréo (navigateur, sans Python)...' });
+  const needBrowserStems =
+    (config.mode === 'full' || config.mode === 'separate-only') && useBrowserSep;
+  const isVideoInput =
+    mediaBlob.type.startsWith('video/') ||
+    /\.(mp4|webm|mov|mkv|avi)$/i.test(config.fileName || '');
+  const needCompactAudioForAi =
+    config.mode !== 'separate-only' &&
+    (isVideoInput || mediaBlob.size > 10 * 1024 * 1024 || status.geminiKeyKind === 'vertex');
+
+  // Step 1: Single-pass browser audio decode (extracts compact WAV for Gemini/Vertex AI + optional vocal stems)
+  if (needBrowserStems || needCompactAudioForAi) {
+    onProgress({
+      pct: 6,
+      stage: needBrowserStems
+        ? 'Extraction audio légère & réduction vocale (navigateur)...'
+        : 'Extraction de la piste audio légère pour l’IA (clip HD conservé)...',
+    });
     try {
-      const sep = await separateVocalsInBrowser(mediaBlob);
-      browserDur = sep.durationSec || browserDur;
-      browserInstBlobId = `dsp-inst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      browserVocBlobId = `dsp-voc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      await saveBlob(browserInstBlobId, sep.instrumentalBlob);
-      await saveBlob(browserVocBlobId, sep.vocalsBlob);
+      const prep = await prepareBrowserAudioForAi(mediaBlob, needBrowserStems);
+      browserDur = prep.durationSec || browserDur;
 
-      if (config.mode === 'separate-only') {
-        onProgress({ pct: 100, stage: 'Piste instrumentale générée avec succès !' });
-        return {
-          durationSec: browserDur,
-          detectedLanguage: config.language === 'auto' ? 'fr' : config.language,
-          hasStems: true,
-          instrumentalBlobId: browserInstBlobId,
-          vocalsBlobId: browserVocBlobId,
-          lines: [],
-        };
+      if (needCompactAudioForAi && prep.compactAiBlob.size < mediaBlob.size) {
+        aiUploadBlob = prep.compactAiBlob;
+        aiUploadExt = 'wav';
+      }
+
+      if (needBrowserStems && prep.instrumentalBlob && prep.vocalsBlob) {
+        browserInstBlobId = `dsp-inst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        browserVocBlobId = `dsp-voc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        await saveBlob(browserInstBlobId, prep.instrumentalBlob);
+        await saveBlob(browserVocBlobId, prep.vocalsBlob);
+
+        if (config.mode === 'separate-only') {
+          onProgress({ pct: 100, stage: 'Piste instrumentale générée avec succès !' });
+          return {
+            durationSec: browserDur,
+            detectedLanguage: config.language === 'auto' ? 'fr' : config.language,
+            hasStems: true,
+            instrumentalBlobId: browserInstBlobId,
+            vocalsBlobId: browserVocBlobId,
+            lines: [],
+          };
+        }
       }
     } catch {
       if (config.mode === 'separate-only') {
@@ -162,9 +187,11 @@ export async function processMediaWithAi(
     }
   }
 
-  // Step 2: AI Transcription & Word-Level Alignment (Google Gemini PHP API or local Python Whisper)
+  // Step 2: AI Transcription & Word-Level Alignment (Google Gemini / Vertex AI or local Python Whisper)
   const extMatch = config.fileName?.match(/\.([a-z0-9]+)$/i);
-  const ext = extMatch ? extMatch[1].toLowerCase() : mediaBlob.type.includes('video') ? 'mp4' : 'mp3';
+  const ext =
+    aiUploadExt ??
+    (extMatch ? extMatch[1].toLowerCase() : mediaBlob.type.includes('video') ? 'mp4' : 'mp3');
 
   const headerPayload = encodeBase64Utf8(
     JSON.stringify({
@@ -179,10 +206,13 @@ export async function processMediaWithAi(
     }),
   );
 
+  const uploadMb = (aiUploadBlob.size / (1024 * 1024)).toFixed(1);
   onProgress({
-    pct: 12,
+    pct: 14,
     stage: status.geminiConfigured
-      ? 'Envoi vers Google Gemini pour synchronisation des paroles...'
+      ? status.geminiKeyKind === 'vertex'
+        ? `Envoi audio léger (${uploadMb} Mo) vers Google Vertex AI...`
+        : `Envoi audio (${uploadMb} Mo) vers Google Gemini...`
       : 'Envoi du fichier au moteur IA...',
   });
 
@@ -196,7 +226,7 @@ export async function processMediaWithAi(
   const resp = await fetch(`${apiBase}/ai-process`, {
     method: 'POST',
     headers,
-    body: mediaBlob,
+    body: aiUploadBlob,
   });
 
   if (!resp.ok || !resp.body) {

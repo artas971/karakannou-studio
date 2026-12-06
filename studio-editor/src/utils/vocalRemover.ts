@@ -1,7 +1,10 @@
 /**
- * Fast client-side DSP vocal reduction (Web Audio API) so users without Python/Demucs
- * can still split any stereo MP3/WAV/MP4 into an instrumental + vocal guide track in ~1-2s.
- * Preserves mono bass (< 150 Hz) so drums & bassline remain full and punchy.
+ * Fast client-side DSP vocal reduction & compact AI audio extraction (Web Audio API)
+ * so users without Python/Demucs can:
+ *  1) split any stereo MP3/WAV/MP4 into an instrumental + vocal guide track in ~1-2s
+ *     while preserving mono bass (< 150 Hz);
+ *  2) extract a lightweight mono WAV (~5-11 MB even from 300+ MB 1080p YouTube MP4 clips)
+ *     in a single decode pass for ultra-fast Google Gemini / Vertex AI synchronization.
  */
 
 function encodeWavFromChannels(channels: Float32Array[], sampleRate: number): Blob {
@@ -43,12 +46,72 @@ function encodeWavFromChannels(channels: Float32Array[], sampleRate: number): Bl
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-export async function separateVocalsInBrowser(mediaBlob: Blob): Promise<{
-  instrumentalBlob: Blob;
-  vocalsBlob: Blob;
+/**
+ * Anti-aliased box-filter downsampling to mono 16-bit WAV sized safely below 13.5 MB
+ * (fits cleanly inside Vertex AI Express Mode's 20 MB base64 JSON payload cap).
+ */
+function buildCompactMonoWav(decoded: AudioBuffer): Blob {
+  const srcRate = decoded.sampleRate;
+  const duration = Math.max(0.5, decoded.duration);
+  // Target max ~12.8 MB raw PCM -> ~17 MB base64 (< 20 MB Vertex AI limit)
+  const targetRate =
+    duration <= 320 ? 12000 : duration <= 560 ? 10000 : 8000;
+
+  const numCh = decoded.numberOfChannels;
+  const ch0 = decoded.getChannelData(0);
+  const ch1 = numCh >= 2 ? decoded.getChannelData(1) : null;
+  const srcLen = decoded.length;
+
+  const outRate = Math.min(srcRate, targetRate);
+  const ratio = srcRate / outRate;
+  const outLen = Math.max(1, Math.floor(srcLen / ratio));
+  const mono = new Float32Array(outLen);
+
+  let maxAmp = 0.001;
+  for (let i = 0; i < outLen; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(srcLen, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0;
+    const count = end - start;
+    if (ch1) {
+      for (let j = start; j < end; j++) {
+        sum += (ch0[j] + ch1[j]) * 0.5;
+      }
+    } else {
+      for (let j = start; j < end; j++) {
+        sum += ch0[j];
+      }
+    }
+    const v = sum / count;
+    mono[i] = v;
+    const a = Math.abs(v);
+    if (a > maxAmp) maxAmp = a;
+  }
+
+  if (maxAmp > 0.96) {
+    const gain = 0.96 / maxAmp;
+    for (let i = 0; i < outLen; i++) mono[i] *= gain;
+  }
+
+  return encodeWavFromChannels([mono], outRate);
+}
+
+export interface BrowserAudioPrepResult {
+  compactAiBlob: Blob;
   durationSec: number;
   wasStereo: boolean;
-}> {
+  instrumentalBlob?: Blob;
+  vocalsBlob?: Blob;
+}
+
+/**
+ * Decodes mediaBlob ONCE in the browser to avoid memory spikes on 200-500 MB 1080p MP4 clips,
+ * returning a lightweight mono WAV for Gemini/Vertex AI plus optional separated stems.
+ */
+export async function prepareBrowserAudioForAi(
+  mediaBlob: Blob,
+  needStems: boolean,
+): Promise<BrowserAudioPrepResult> {
   const arrayBuffer = await mediaBlob.arrayBuffer();
   const AudioCtx =
     window.AudioContext ||
@@ -59,12 +122,21 @@ export async function separateVocalsInBrowser(mediaBlob: Blob): Promise<{
     const decoded = await ctx.decodeAudioData(arrayBuffer);
     const sr = decoded.sampleRate;
     const len = decoded.length;
+    const compactAiBlob = buildCompactMonoWav(decoded);
+
+    if (!needStems) {
+      return {
+        compactAiBlob,
+        durationSec: decoded.duration,
+        wasStereo: decoded.numberOfChannels >= 2,
+      };
+    }
 
     if (decoded.numberOfChannels < 2) {
       const mono = decoded.getChannelData(0);
-      const copy = new Float32Array(mono);
       return {
-        instrumentalBlob: encodeWavFromChannels([copy], sr),
+        compactAiBlob,
+        instrumentalBlob: encodeWavFromChannels([new Float32Array(mono)], sr),
         vocalsBlob: encodeWavFromChannels([new Float32Array(mono)], sr),
         durationSec: decoded.duration,
         wasStereo: false,
@@ -128,6 +200,7 @@ export async function separateVocalsInBrowser(mediaBlob: Blob): Promise<{
     }
 
     return {
+      compactAiBlob,
       instrumentalBlob: encodeWavFromChannels([instL, instR], sr),
       vocalsBlob: encodeWavFromChannels([voc], sr),
       durationSec: decoded.duration,
@@ -136,4 +209,19 @@ export async function separateVocalsInBrowser(mediaBlob: Blob): Promise<{
   } finally {
     await ctx.close();
   }
+}
+
+export async function separateVocalsInBrowser(mediaBlob: Blob): Promise<{
+  instrumentalBlob: Blob;
+  vocalsBlob: Blob;
+  durationSec: number;
+  wasStereo: boolean;
+}> {
+  const prep = await prepareBrowserAudioForAi(mediaBlob, true);
+  return {
+    instrumentalBlob: prep.instrumentalBlob!,
+    vocalsBlob: prep.vocalsBlob!,
+    durationSec: prep.durationSec,
+    wasStereo: prep.wasStereo,
+  };
 }

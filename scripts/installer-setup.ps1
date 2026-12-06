@@ -16,7 +16,7 @@ if (-not (Test-Path -LiteralPath $payloadZip)) {
 }
 
 Write-Host '=======================================================' -ForegroundColor Cyan
-Write-Host '  Installation de KarakAnnou Studio (Version 1.2)       ' -ForegroundColor Cyan
+Write-Host '  Installation de KarakAnnou Studio (Version 1.3)       ' -ForegroundColor Cyan
 Write-Host '=======================================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host "Dossier d'installation : $InstallDir" -ForegroundColor Gray
@@ -81,8 +81,8 @@ $iniContent = @"
 engine=On
 short_open_tag=Off
 expose_php=Off
-max_execution_time=30
-memory_limit=512M
+max_execution_time=300
+memory_limit=1024M
 error_reporting=E_ALL
 display_errors=Off
 display_startup_errors=Off
@@ -106,8 +106,8 @@ session.use_strict_mode=1
 session.use_only_cookies=1
 session.cookie_httponly=1
 session.cookie_samesite=Lax
-post_max_size=55M
-upload_max_filesize=50M
+post_max_size=520M
+upload_max_filesize=512M
 opcache.enable=0
 opcache.enable_cli=0
 "@
@@ -160,7 +160,7 @@ if (-not $SilentTest) {
     }
 
     Write-Host '4/4 - Installation terminee ! Ouverture de KarakAnnou...' -ForegroundColor Green
-    $msg = "KarakAnnou Studio v1.2 est installe sur votre ordinateur !`r`n`r`n" +
+    $msg = "KarakAnnou Studio v1.3 est installe sur votre ordinateur !`r`n`r`n" +
            "4 raccourcis ont ete places sur votre Bureau :`r`n" +
            " - KarakAnnou (pour lancer l'application)`r`n" +
            " - KarakAnnou - Soiree QR Code (pour inviter des telephones en Wi-Fi)`r`n" +

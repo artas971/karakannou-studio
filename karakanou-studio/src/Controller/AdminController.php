@@ -105,8 +105,8 @@ final class AdminController extends AbstractController
         [$fields, $lyrics, $error] = $this->validateSongFields($request);
         $file = $request->files->get('media');
         if (!$error) {
-            if (!$file instanceof UploadedFile || !$file->isValid() || $file->getSize() > 50 * 1024 * 1024) {
-                $error = 'Choisis un fichier valide de 50 Mo maximum.';
+            if (!$file instanceof UploadedFile || !$file->isValid() || $file->getSize() > 500 * 1024 * 1024) {
+                $error = 'Choisis un fichier valide de 500 Mo maximum.';
             } elseif (!isset(self::ALLOWED_MEDIA[(new \finfo(FILEINFO_MIME_TYPE))->file($file->getPathname())])) {
                 $error = 'Formats acceptés : MP3, WAV et MP4, vérifiés par leur contenu.';
             }
@@ -170,8 +170,8 @@ final class AdminController extends AbstractController
             $newMedia = $request->files->get('media');
             $newMime = null;
             if (!$error && $newMedia instanceof UploadedFile && $newMedia->getError() !== UPLOAD_ERR_NO_FILE) {
-                if (!$newMedia->isValid() || $newMedia->getSize() > 50 * 1024 * 1024) {
-                    $error = 'Choisis un fichier valide de 50 Mo maximum.';
+                if (!$newMedia->isValid() || $newMedia->getSize() > 500 * 1024 * 1024) {
+                    $error = 'Choisis un fichier valide de 500 Mo maximum.';
                 } else {
                     $detected = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($newMedia->getPathname());
                     if (!isset(self::ALLOWED_MEDIA[$detected])) {

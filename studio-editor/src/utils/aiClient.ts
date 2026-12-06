@@ -210,9 +210,7 @@ export async function processMediaWithAi(
   onProgress({
     pct: 14,
     stage: status.geminiConfigured
-      ? status.geminiKeyKind === 'vertex'
-        ? `Envoi audio léger (${uploadMb} Mo) vers Google Vertex AI...`
-        : `Envoi audio (${uploadMb} Mo) vers Google Gemini...`
+      ? `Envoi audio léger (${uploadMb} Mo) vers Google Gemini IA...`
       : 'Envoi du fichier au moteur IA...',
   });
 

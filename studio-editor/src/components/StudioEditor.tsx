@@ -1331,9 +1331,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                     className={`badge ${aiAvailable ? 'badge-ready' : 'badge-fix'}`}
                   >
                     {aiStatus.geminiConfigured
-                      ? aiStatus.geminiKeyKind === 'vertex'
-                        ? '🟢 Google Vertex AI prêt'
-                        : '🟢 Google Gemini IA prêt'
+                      ? '🟢 Google Gemini IA prêt'
                       : aiStatus.localPythonAvailable
                         ? '🟢 IA Locale (Demucs + Whisper)'
                         : '⚙️ Clé Google requise'}
@@ -1356,7 +1354,7 @@ export const StudioEditor: React.FC<StudioEditorProps> = ({
                       <div style={{ display: 'grid', gap: 6 }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                           <span style={{ color: '#7dd3fc' }}>
-                            {aiStatus.geminiKeyKind === 'vertex' ? 'Clé Vertex AI :' : 'Clé Google active :'}{' '}
+                            Clé Google active :{' '}
                             <strong>{aiStatus.geminiMasked}</strong>
                           </span>
                           <div style={{ display: 'flex', gap: 4 }}>

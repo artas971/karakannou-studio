@@ -131,41 +131,46 @@ final class GeminiKaraokeService
         $fileSize = (int) @filesize($filePath);
         $prompt = $this->buildPrompt($language, $referenceLyrics, $durationSec);
 
-        if ($kind === 'vertex') {
-            if ($fileSize > self::MAX_INLINE_BYTES) {
-                throw new \RuntimeException('La piste audio envoyée à Vertex AI dépasse 14 Mo. Utilise le bouton Import Magique ou réessaie pour compresser automatiquement l’audio.');
+        $rawJson = null;
+        $aiStudioError = null;
+
+        // Try Google AI Studio (generativelanguage.googleapis.com) first — works for both AIza... and 2026 AQ.... keys!
+        try {
+            $rawJson = $this->callAiStudio($filePath, $fileSize, $mimeType, $prompt, $apiKey, $onProgress);
+        } catch (\RuntimeException $e) {
+            $aiStudioError = $e;
+            // For AQ. keys, if AI Studio rejected auth/endpoint (400/401/403), seamlessly fall back to Vertex AI Express Mode.
+            $isEndpointAuthError = in_array((int) $e->getCode(), [400, 401, 403], true);
+            if ($kind !== 'vertex' || !$isEndpointAuthError) {
+                throw $e;
             }
-            $onProgress(35, 'Envoi de la piste audio à Google Vertex AI (Gemini)...');
-            $rawJson = $this->generateInlineJson(
-                self::VERTEX_ROOT.'/v1/publishers/google/models',
-                $filePath,
-                $mimeType,
-                $prompt,
-                $apiKey,
-                true,
-            );
-        } elseif ($fileSize > 0 && $fileSize <= self::MAX_INLINE_BYTES) {
-            $onProgress(35, 'Envoi de la piste audio à Google Gemini...');
-            $rawJson = $this->generateInlineJson(
-                self::AISTUDIO_ROOT.'/v1beta/models',
-                $filePath,
-                $mimeType,
-                $prompt,
-                $apiKey,
-                false,
-            );
-        } else {
-            $onProgress(14, 'Envoi du fichier volumineux vers Google Gemini Files API...');
-            $uploaded = $this->uploadToFilesApi($filePath, $mimeType, $apiKey);
-            $fileUri = $uploaded['uri'];
-            $fileName = $uploaded['name'];
+        }
+
+        if ($rawJson === null) {
+            if ($fileSize > self::MAX_INLINE_BYTES) {
+                throw new \RuntimeException(
+                    'La piste audio envoyée à Vertex AI dépasse 14 Mo. Utilise le bouton Import Magique ou réessaie pour compresser automatiquement l’audio.',
+                    0,
+                    $aiStudioError,
+                );
+            }
+            $onProgress(42, 'Essai via Google Vertex AI Express Mode...');
             try {
-                $onProgress(34, 'Préparation du média sur Google Gemini...');
-                $this->waitUntilFileActive($fileName, $apiKey);
-                $onProgress(55, 'Analyse musicale et synchronisation des paroles par Gemini...');
-                $rawJson = $this->generateFileUriJson($fileUri, $mimeType, $prompt, $apiKey);
-            } finally {
-                $this->deleteRemoteFile($fileName, $apiKey);
+                $rawJson = $this->generateInlineJson(
+                    self::VERTEX_ROOT.'/v1/publishers/google/models',
+                    $filePath,
+                    $mimeType,
+                    $prompt,
+                    $apiKey,
+                );
+            } catch (\RuntimeException $vertexError) {
+                throw new \RuntimeException(
+                    $aiStudioError !== null
+                        ? $aiStudioError->getMessage().' (Vertex AI également refusé : vérifie les restrictions de ta clé sur Google Cloud Credentials ou crée une clé gratuite sur aistudio.google.com/apikey).'
+                        : $vertexError->getMessage(),
+                    (int) $vertexError->getCode(),
+                    $vertexError,
+                );
             }
         }
 
@@ -317,13 +322,48 @@ Rules:
 PROMPT;
     }
 
+    /**
+     * @param callable(int, string): void $onProgress
+     */
+    private function callAiStudio(
+        string $filePath,
+        int $fileSize,
+        string $mimeType,
+        string $prompt,
+        string $apiKey,
+        callable $onProgress,
+    ): string {
+        if ($fileSize > 0 && $fileSize <= self::MAX_INLINE_BYTES) {
+            $onProgress(35, 'Envoi de la piste audio à Google Gemini...');
+            return $this->generateInlineJson(
+                self::AISTUDIO_ROOT.'/v1beta/models',
+                $filePath,
+                $mimeType,
+                $prompt,
+                $apiKey,
+            );
+        }
+
+        $onProgress(14, 'Envoi du fichier volumineux vers Google Gemini Files API...');
+        $uploaded = $this->uploadToFilesApi($filePath, $mimeType, $apiKey);
+        $fileUri = $uploaded['uri'];
+        $fileName = $uploaded['name'];
+        try {
+            $onProgress(34, 'Préparation du média sur Google Gemini...');
+            $this->waitUntilFileActive($fileName, $apiKey);
+            $onProgress(55, 'Analyse musicale et synchronisation des paroles par Gemini...');
+            return $this->generateFileUriJson($fileUri, $mimeType, $prompt, $apiKey);
+        } finally {
+            $this->deleteRemoteFile($fileName, $apiKey);
+        }
+    }
+
     private function generateInlineJson(
         string $modelsBaseUrl,
         string $filePath,
         string $mimeType,
         string $prompt,
         string $apiKey,
-        bool $useHeaderAuth,
     ): string {
         $rawBytes = @file_get_contents($filePath);
         if ($rawBytes === false || $rawBytes === '') {
@@ -352,12 +392,13 @@ PROMPT;
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         $lastError = 'Erreur Google Gemini.';
+        $lastCode = 0;
         foreach (self::MODELS as $model) {
-            $url = $modelsBaseUrl.'/'.$model.':generateContent'.($useHeaderAuth ? '' : '?key='.rawurlencode($apiKey));
-            $headers = ['Content-Type: application/json'];
-            if ($useHeaderAuth) {
-                $headers[] = 'x-goog-api-key: '.$apiKey;
-            }
+            $url = $modelsBaseUrl.'/'.$model.':generateContent';
+            $headers = [
+                'Content-Type: application/json',
+                'x-goog-api-key: '.$apiKey,
+            ];
 
             $ch = curl_init($url);
             curl_setopt_array($ch, [
@@ -374,10 +415,11 @@ PROMPT;
 
             if ($code === 404) {
                 $lastError = $this->formatApiError($code, $body, 'Modèle indisponible');
+                $lastCode = $code;
                 continue;
             }
             if ($err !== '' || $code < 200 || $code >= 300) {
-                throw new \RuntimeException($this->formatApiError($code, $body, $err ?: 'Erreur API Google Gemini'));
+                throw new \RuntimeException($this->formatApiError($code, $body, $err ?: 'Erreur API Google Gemini'), $code);
             }
 
             $decoded = json_decode($body, true);
@@ -388,7 +430,7 @@ PROMPT;
             return $text;
         }
 
-        throw new \RuntimeException($lastError);
+        throw new \RuntimeException($lastError, $lastCode);
     }
 
     /**
@@ -397,7 +439,7 @@ PROMPT;
     private function uploadToFilesApi(string $filePath, string $mimeType, string $apiKey): array
     {
         $fileSize = (int) filesize($filePath);
-        $initUrl = self::AISTUDIO_ROOT.'/upload/v1beta/files?key='.rawurlencode($apiKey);
+        $initUrl = self::AISTUDIO_ROOT.'/upload/v1beta/files';
         $meta = json_encode(['file' => ['display_name' => basename($filePath)]], JSON_THROW_ON_ERROR);
 
         $uploadUrl = null;
@@ -408,6 +450,7 @@ PROMPT;
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 30,
             CURLOPT_HTTPHEADER => [
+                'x-goog-api-key: '.$apiKey,
                 'X-Goog-Upload-Protocol: resumable',
                 'X-Goog-Upload-Command: start',
                 'X-Goog-Upload-Header-Content-Length: '.$fileSize,
@@ -427,7 +470,7 @@ PROMPT;
         curl_close($ch);
 
         if ($curlErr !== '' || $initCode < 200 || $initCode >= 300 || !$uploadUrl) {
-            throw new \RuntimeException($this->formatApiError($initCode, $initBody, $curlErr ?: 'Échec initialisation upload Google Gemini'));
+            throw new \RuntimeException($this->formatApiError($initCode, $initBody, $curlErr ?: 'Échec initialisation upload Google Gemini'), $initCode);
         }
 
         $fp = fopen($filePath, 'rb');
@@ -457,7 +500,7 @@ PROMPT;
         }
 
         if ($err2 !== '' || $code < 200 || $code >= 300) {
-            throw new \RuntimeException($this->formatApiError($code, $body, $err2 ?: 'Échec envoi fichier vers Google Gemini'));
+            throw new \RuntimeException($this->formatApiError($code, $body, $err2 ?: 'Échec envoi fichier vers Google Gemini'), $code);
         }
 
         $decoded = json_decode($body, true);
@@ -473,12 +516,13 @@ PROMPT;
 
     private function waitUntilFileActive(string $fileName, string $apiKey): void
     {
-        $url = self::AISTUDIO_ROOT.'/v1beta/'.ltrim($fileName, '/').'?key='.rawurlencode($apiKey);
+        $url = self::AISTUDIO_ROOT.'/v1beta/'.ltrim($fileName, '/');
         for ($i = 0; $i < 35; $i++) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 15,
+                CURLOPT_HTTPHEADER => ['x-goog-api-key: '.$apiKey],
             ]);
             $body = (string) curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -517,15 +561,19 @@ PROMPT;
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         $lastError = 'Erreur Google Gemini.';
+        $lastCode = 0;
         foreach (self::MODELS as $model) {
-            $url = self::AISTUDIO_ROOT.'/v1beta/models/'.$model.':generateContent?key='.rawurlencode($apiKey);
+            $url = self::AISTUDIO_ROOT.'/v1beta/models/'.$model.':generateContent';
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $payload,
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 240,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                CURLOPT_HTTPHEADER => [
+                    'Content-Type: application/json',
+                    'x-goog-api-key: '.$apiKey,
+                ],
             ]);
             $body = (string) curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -534,10 +582,11 @@ PROMPT;
 
             if ($code === 404) {
                 $lastError = $this->formatApiError($code, $body, 'Modèle indisponible');
+                $lastCode = $code;
                 continue;
             }
             if ($err !== '' || $code < 200 || $code >= 300) {
-                throw new \RuntimeException($this->formatApiError($code, $body, $err ?: 'Erreur API Google Gemini'));
+                throw new \RuntimeException($this->formatApiError($code, $body, $err ?: 'Erreur API Google Gemini'), $code);
             }
 
             $decoded = json_decode($body, true);
@@ -548,18 +597,19 @@ PROMPT;
             return $text;
         }
 
-        throw new \RuntimeException($lastError);
+        throw new \RuntimeException($lastError, $lastCode);
     }
 
     private function deleteRemoteFile(string $fileName, string $apiKey): void
     {
         try {
-            $url = self::AISTUDIO_ROOT.'/v1beta/'.ltrim($fileName, '/').'?key='.rawurlencode($apiKey);
+            $url = self::AISTUDIO_ROOT.'/v1beta/'.ltrim($fileName, '/');
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_CUSTOMREQUEST => 'DELETE',
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 10,
+                CURLOPT_HTTPHEADER => ['x-goog-api-key: '.$apiKey],
             ]);
             @curl_exec($ch);
             curl_close($ch);

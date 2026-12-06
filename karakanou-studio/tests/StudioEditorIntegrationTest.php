@@ -253,6 +253,12 @@ final class StudioEditorIntegrationTest extends WebTestCase
         ], json_encode(['clear' => true], JSON_THROW_ON_ERROR));
         self::assertResponseIsSuccessful();
 
+        // MIME normalization maps Windows finfo aliases (audio/x-wav, audio/x-m4a) to Gemini-canonical types
+        self::assertSame('audio/wav', GeminiKaraokeService::normalizeMimeType('audio/x-wav'));
+        self::assertSame('audio/wav', GeminiKaraokeService::normalizeMimeType('audio/vnd.wave'));
+        self::assertSame('audio/mp4', GeminiKaraokeService::normalizeMimeType('audio/x-m4a'));
+        self::assertSame('video/mp4', GeminiKaraokeService::normalizeMimeType('video/mp4; codecs=avc1'));
+
         // Line normalization handles fallback text interpolation + chronological ordering
         $normalized = GeminiKaraokeService::normalizeLines([
             ['singer' => 'singer2', 'startTime' => 10.0, 'endTime' => 12.0, 'text' => 'Deuxième ligne'],

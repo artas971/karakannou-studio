@@ -53,9 +53,9 @@ function encodeWavFromChannels(channels: Float32Array[], sampleRate: number): Bl
 function buildCompactMonoWav(decoded: AudioBuffer): Blob {
   const srcRate = decoded.sampleRate;
   const duration = Math.max(0.5, decoded.duration);
-  // Target max ~12.8 MB raw PCM -> ~17 MB base64 (< 20 MB Vertex AI limit)
-  const targetRate =
-    duration <= 320 ? 12000 : duration <= 560 ? 10000 : 8000;
+  // Guarantee raw mono 16-bit WAV stays <= 12 MB for ANY song length (even 15-20 min clips)
+  const maxRateFor12Mb = Math.floor((12 * 1024 * 1024) / (2 * duration));
+  const targetRate = Math.max(6000, Math.min(12000, maxRateFor12Mb));
 
   const numCh = decoded.numberOfChannels;
   const ch0 = decoded.getChannelData(0);

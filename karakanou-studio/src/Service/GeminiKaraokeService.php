@@ -63,6 +63,21 @@ final class GeminiKaraokeService
         return 'unknown';
     }
 
+    public static function normalizeMimeType(string $mime): string
+    {
+        $base = strtolower(trim(explode(';', $mime, 2)[0]));
+        return match ($base) {
+            'audio/x-wav', 'audio/vnd.wave', 'audio/wave' => 'audio/wav',
+            'audio/x-mpeg', 'audio/mp3' => 'audio/mpeg',
+            'audio/x-m4a', 'audio/m4a' => 'audio/mp4',
+            'audio/x-aac' => 'audio/aac',
+            'audio/x-flac' => 'audio/flac',
+            'video/x-m4v', 'video/x-matroska' => 'video/mp4',
+            '' => 'audio/mpeg',
+            default => $base,
+        };
+    }
+
     public function keyKind(): string
     {
         return self::detectKeyKind($this->resolveApiKey());
@@ -128,32 +143,28 @@ final class GeminiKaraokeService
             throw new \RuntimeException('Clé Vertex AI incomplète : il manque le point après « AQ » (format attendu : AQ.Ab...). Recolle ta clé complète avec le point.');
         }
 
+        $mimeType = self::normalizeMimeType($mimeType);
         $fileSize = (int) @filesize($filePath);
         $prompt = $this->buildPrompt($language, $referenceLyrics, $durationSec);
 
         $rawJson = null;
         $aiStudioError = null;
 
-        // Try Google AI Studio (generativelanguage.googleapis.com) first — works for both AIza... and 2026 AQ.... keys!
+        // Try Google AI Studio (generativelanguage.googleapis.com) first — supports BOTH AIza... and 2026 AQ.... keys
+        // AND streams large media up to 500 Mo (2 Go Google limit) via Gemini Files API!
         try {
             $rawJson = $this->callAiStudio($filePath, $fileSize, $mimeType, $prompt, $apiKey, $onProgress);
         } catch (\RuntimeException $e) {
             $aiStudioError = $e;
-            // For AQ. keys, if AI Studio rejected auth/endpoint (400/401/403), seamlessly fall back to Vertex AI Express Mode.
+            // Only fall back to Vertex AI Express Mode when the key is AQ., AI Studio rejected auth (400/401/403),
+            // AND the payload fits Vertex AI's inline size cap (<= 14 Mo). Never mask a real AI Studio Files API error!
             $isEndpointAuthError = in_array((int) $e->getCode(), [400, 401, 403], true);
-            if ($kind !== 'vertex' || !$isEndpointAuthError) {
+            if ($kind !== 'vertex' || !$isEndpointAuthError || $fileSize > self::MAX_INLINE_BYTES) {
                 throw $e;
             }
         }
 
         if ($rawJson === null) {
-            if ($fileSize > self::MAX_INLINE_BYTES) {
-                throw new \RuntimeException(
-                    'La piste audio envoyée à Vertex AI dépasse 14 Mo. Utilise le bouton Import Magique ou réessaie pour compresser automatiquement l’audio.',
-                    0,
-                    $aiStudioError,
-                );
-            }
             $onProgress(42, 'Essai via Google Vertex AI Express Mode...');
             try {
                 $rawJson = $this->generateInlineJson(
@@ -480,21 +491,22 @@ PROMPT;
         try {
             $ch2 = curl_init($uploadUrl);
             curl_setopt_array($ch2, [
-                CURLOPT_PUT => true,
+                CURLOPT_UPLOAD => true,
+                CURLOPT_CUSTOMREQUEST => 'POST',
                 CURLOPT_INFILE => $fp,
                 CURLOPT_INFILESIZE => $fileSize,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 240,
+                CURLOPT_TIMEOUT => 600,
                 CURLOPT_HTTPHEADER => [
                     'Content-Length: '.$fileSize,
                     'X-Goog-Upload-Offset: 0',
                     'X-Goog-Upload-Command: upload, finalize',
+                    'Expect:',
                 ],
             ]);
             $body = (string) curl_exec($ch2);
             $code = (int) curl_getinfo($ch2, CURLINFO_RESPONSE_CODE);
             $err2 = curl_error($ch2);
-            curl_close($ch2);
         } finally {
             fclose($fp);
         }
@@ -517,7 +529,7 @@ PROMPT;
     private function waitUntilFileActive(string $fileName, string $apiKey): void
     {
         $url = self::AISTUDIO_ROOT.'/v1beta/'.ltrim($fileName, '/');
-        for ($i = 0; $i < 35; $i++) {
+        for ($i = 0; $i < 90; $i++) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
@@ -526,7 +538,6 @@ PROMPT;
             ]);
             $body = (string) curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            curl_close($ch);
 
             if ($code >= 200 && $code < 300) {
                 $data = json_decode($body, true);
@@ -538,7 +549,7 @@ PROMPT;
                     throw new \RuntimeException('Google Gemini n’a pas pu décoder ce fichier média.');
                 }
             }
-            sleep(1);
+            sleep(2);
         }
     }
 

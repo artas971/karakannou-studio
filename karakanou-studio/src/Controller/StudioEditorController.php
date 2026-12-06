@@ -404,6 +404,7 @@ final class StudioEditorController extends AbstractController
                     default => 'audio/mpeg',
                 };
             }
+            $detectedMime = GeminiKaraokeService::normalizeMimeType($detectedMime);
 
             $probedDur = $this->metadataExtractor->extractDurationSeconds($inputPath, $detectedMime);
             $durationSec = $probedDur && $probedDur > 0

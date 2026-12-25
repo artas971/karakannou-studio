@@ -16,7 +16,8 @@ final class GeminiKaraokeService
 {
     private const AISTUDIO_ROOT = 'https://generativelanguage.googleapis.com';
     private const VERTEX_ROOT = 'https://aiplatform.googleapis.com';
-    private const MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    /** @var list<string> */
+    public const MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
     private const MAX_INLINE_BYTES = 14 * 1024 * 1024; // 14 MB raw -> ~18.7 MB base64 (< 20 MB Vertex AI cap)
 
     public function __construct(
@@ -28,15 +29,39 @@ final class GeminiKaraokeService
         return $this->projectDir.DIRECTORY_SEPARATOR.'var'.DIRECTORY_SEPARATOR.'gemini.key';
     }
 
+    /**
+     * @return list<string>
+     */
+    public function resolveModels(): array
+    {
+        $override = trim((string) ($_SERVER['GEMINI_MODEL'] ?? $_ENV['GEMINI_MODEL'] ?? ''));
+        $override = preg_replace('/^models\//i', '', $override) ?? '';
+        if ($override !== '' && preg_match('/^[A-Za-z0-9._-]{3,80}$/', $override)) {
+            return array_values(array_unique(array_merge([$override], self::MODELS)));
+        }
+        return self::MODELS;
+    }
+
+    public static function sanitizeApiKey(string $raw): string
+    {
+        $clean = (string) preg_replace('/^\xEF\xBB\xBF/', '', $raw);
+        $clean = trim($clean);
+        if (preg_match('/(?:^|\R)\s*(?:export\s+)?(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*=\s*([^\r\n]+)/i', $clean, $m)) {
+            $clean = trim($m[1]);
+        }
+        $clean = trim($clean, " \t\n\r\0\x0B\"'");
+        return $clean;
+    }
+
     public function resolveApiKey(): ?string
     {
-        $fromEnv = trim((string) ($_SERVER['GEMINI_API_KEY'] ?? $_ENV['GEMINI_API_KEY'] ?? ''));
+        $fromEnv = self::sanitizeApiKey((string) ($_SERVER['GEMINI_API_KEY'] ?? $_ENV['GEMINI_API_KEY'] ?? ''));
         if ($fromEnv !== '') {
             return $fromEnv;
         }
         $file = $this->keyFilePath();
         if (is_file($file)) {
-            $saved = trim((string) @file_get_contents($file));
+            $saved = self::sanitizeApiKey((string) @file_get_contents($file));
             if ($saved !== '') {
                 return $saved;
             }
@@ -98,7 +123,7 @@ final class GeminiKaraokeService
 
     public function saveApiKey(string $key): void
     {
-        $clean = trim($key);
+        $clean = self::sanitizeApiKey($key);
         $varDir = dirname($this->keyFilePath());
         if (!is_dir($varDir)) {
             mkdir($varDir, 0700, true);
@@ -156,11 +181,17 @@ final class GeminiKaraokeService
             $rawJson = $this->callAiStudio($filePath, $fileSize, $mimeType, $prompt, $apiKey, $onProgress);
         } catch (\RuntimeException $e) {
             $aiStudioError = $e;
-            // Only fall back to Vertex AI Express Mode when the key is AQ., AI Studio rejected auth (400/401/403),
-            // AND the payload fits Vertex AI's inline size cap (<= 14 Mo). Never mask a real AI Studio Files API error!
+            // Only fall back to Vertex AI Express Mode when the key is AQ. and AI Studio rejected auth (400/401/403).
             $isEndpointAuthError = in_array((int) $e->getCode(), [400, 401, 403], true);
-            if ($kind !== 'vertex' || !$isEndpointAuthError || $fileSize > self::MAX_INLINE_BYTES) {
+            if ($kind !== 'vertex' || !$isEndpointAuthError) {
                 throw $e;
+            }
+            if ($fileSize > self::MAX_INLINE_BYTES) {
+                throw new \RuntimeException(
+                    'Ta clé Vertex AI Express (AQ.) n’est pas acceptée par AI Studio et l’audio dépasse 14 Mo pour Vertex AI en mode inline. Utilise une clé Google AI Studio (AIza..., gratuite sur aistudio.google.com/apikey) pour les morceaux très longs.',
+                    (int) $e->getCode(),
+                    $e,
+                );
             }
         }
 
@@ -301,7 +332,7 @@ final class GeminiKaraokeService
             : 'The sung language is "'.$language.'".';
 
         $refBlock = trim($referenceLyrics) !== ''
-            ? "\nREFERENCE LYRICS TO ALIGN (use these exact words and preserve any [C1], [C2], [Duo] singer tags by setting singer to singer1/singer2/both):\n---\n".mb_substr(trim($referenceLyrics), 0, 12000)."\n---\n"
+            ? "\nREFERENCE LYRICS TO ALIGN (use these exact words and preserve any [C1], [C2], [Duo] singer tags by setting singer to singer1/singer2/both):\n---\n".mb_substr(trim($referenceLyrics), 0, 30000)."\n---\n"
             : "\nTranscribe every sung lyric line accurately in chronological order.\n";
 
         return <<<PROMPT
@@ -331,6 +362,57 @@ Rules:
 5. intent must be one of: "normal", "powerful", "soft", "sustained", "fast".
 6. Do not include instrumental markers as sung words; only include actual sung lyrics.
 PROMPT;
+    }
+
+    /**
+     * Builds model-compatible generationConfig:
+     * - Gemini 3+/4+ deprecate temperature and require thinkingLevel (LOW is supported by 3.8 Flash, 3.6 Flash & 3.5 Flash-Lite).
+     * - Sets maxOutputTokens to 65536 so long songs & medleys never truncate mid-JSON.
+     *
+     * @return array<string, mixed>
+     */
+    public static function buildGenerationConfig(string $model): array
+    {
+        $config = [
+            'responseMimeType' => 'application/json',
+            'maxOutputTokens' => 65536,
+        ];
+        if (preg_match('/^gemini-(3|4)/i', $model)) {
+            $config['thinkingConfig'] = ['thinkingLevel' => 'LOW'];
+        } else {
+            $config['temperature'] = 0.1;
+        }
+        return $config;
+    }
+
+    /**
+     * Extracts visible JSON text from a Gemini generateContent response,
+     * safely skipping hidden thinking parts (thought: true) returned by Gemini 3+ models.
+     *
+     * @param array<string, mixed> $decoded
+     */
+    public static function extractResponseText(array $decoded): string
+    {
+        $candidate = is_array($decoded['candidates'][0] ?? null) ? $decoded['candidates'][0] : [];
+        $parts = is_array($candidate['content']['parts'] ?? null) ? $candidate['content']['parts'] : [];
+        $chunks = [];
+        foreach ($parts as $part) {
+            if (!is_array($part) || !empty($part['thought'])) {
+                continue;
+            }
+            if (isset($part['text']) && is_string($part['text'])) {
+                $chunks[] = $part['text'];
+            }
+        }
+        $text = trim(implode('', $chunks));
+        $finishReason = strtoupper((string) ($candidate['finishReason'] ?? ''));
+        if ($text === '') {
+            if ($finishReason === 'MAX_TOKENS') {
+                throw new \RuntimeException('La réponse Google Gemini a atteint la limite de taille (MAX_TOKENS) sur ce morceau très long.');
+            }
+            throw new \RuntimeException('Réponse vide renvoyée par Google Gemini.');
+        }
+        return $text;
     }
 
     /**
@@ -381,30 +463,32 @@ PROMPT;
             throw new \RuntimeException('Impossible de lire la piste audio temporaire.');
         }
 
-        $payload = json_encode([
-            'contents' => [
-                [
-                    'role' => 'user',
-                    'parts' => [
-                        [
-                            'inlineData' => [
-                                'mimeType' => $mimeType,
-                                'data' => base64_encode($rawBytes),
-                            ],
+        $base64Audio = base64_encode($rawBytes);
+        unset($rawBytes);
+
+        $contents = [
+            [
+                'role' => 'user',
+                'parts' => [
+                    [
+                        'inlineData' => [
+                            'mimeType' => $mimeType,
+                            'data' => $base64Audio,
                         ],
-                        ['text' => $prompt],
                     ],
+                    ['text' => $prompt],
                 ],
             ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json',
-                'temperature' => 0.1,
-            ],
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        ];
 
         $lastError = 'Erreur Google Gemini.';
         $lastCode = 0;
-        foreach (self::MODELS as $model) {
+        foreach ($this->resolveModels() as $model) {
+            $payload = json_encode([
+                'contents' => $contents,
+                'generationConfig' => self::buildGenerationConfig($model),
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
             $url = $modelsBaseUrl.'/'.$model.':generateContent';
             $headers = [
                 'Content-Type: application/json',
@@ -416,13 +500,12 @@ PROMPT;
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $payload,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 240,
+                CURLOPT_TIMEOUT => 360,
                 CURLOPT_HTTPHEADER => $headers,
             ]);
             $body = (string) curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $err = curl_error($ch);
-            curl_close($ch);
 
             if ($code === 404) {
                 $lastError = $this->formatApiError($code, $body, 'Modèle indisponible');
@@ -434,11 +517,10 @@ PROMPT;
             }
 
             $decoded = json_decode($body, true);
-            $text = (string) ($decoded['candidates'][0]['content']['parts'][0]['text'] ?? '');
-            if (trim($text) === '') {
-                throw new \RuntimeException('Réponse vide renvoyée par Google Gemini.');
+            if (!is_array($decoded)) {
+                throw new \RuntimeException('Réponse invalide renvoyée par Google Gemini.');
             }
-            return $text;
+            return self::extractResponseText($decoded);
         }
 
         throw new \RuntimeException($lastError, $lastCode);
@@ -478,7 +560,6 @@ PROMPT;
         $initBody = (string) curl_exec($ch);
         $initCode = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $curlErr = curl_error($ch);
-        curl_close($ch);
 
         if ($curlErr !== '' || $initCode < 200 || $initCode >= 300 || !$uploadUrl) {
             throw new \RuntimeException($this->formatApiError($initCode, $initBody, $curlErr ?: 'Échec initialisation upload Google Gemini'), $initCode);
@@ -555,32 +636,31 @@ PROMPT;
 
     private function generateFileUriJson(string $fileUri, string $mimeType, string $prompt, string $apiKey): string
     {
-        $payload = json_encode([
-            'contents' => [
-                [
-                    'role' => 'user',
-                    'parts' => [
-                        ['file_data' => ['mime_type' => $mimeType, 'file_uri' => $fileUri]],
-                        ['text' => $prompt],
-                    ],
+        $contents = [
+            [
+                'role' => 'user',
+                'parts' => [
+                    ['file_data' => ['mime_type' => $mimeType, 'file_uri' => $fileUri]],
+                    ['text' => $prompt],
                 ],
             ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json',
-                'temperature' => 0.1,
-            ],
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        ];
 
         $lastError = 'Erreur Google Gemini.';
         $lastCode = 0;
-        foreach (self::MODELS as $model) {
+        foreach ($this->resolveModels() as $model) {
+            $payload = json_encode([
+                'contents' => $contents,
+                'generationConfig' => self::buildGenerationConfig($model),
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
             $url = self::AISTUDIO_ROOT.'/v1beta/models/'.$model.':generateContent';
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $payload,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 240,
+                CURLOPT_TIMEOUT => 360,
                 CURLOPT_HTTPHEADER => [
                     'Content-Type: application/json',
                     'x-goog-api-key: '.$apiKey,
@@ -589,7 +669,6 @@ PROMPT;
             $body = (string) curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $err = curl_error($ch);
-            curl_close($ch);
 
             if ($code === 404) {
                 $lastError = $this->formatApiError($code, $body, 'Modèle indisponible');
@@ -601,11 +680,10 @@ PROMPT;
             }
 
             $decoded = json_decode($body, true);
-            $text = (string) ($decoded['candidates'][0]['content']['parts'][0]['text'] ?? '');
-            if (trim($text) === '') {
-                throw new \RuntimeException('Réponse vide renvoyée par Google Gemini.');
+            if (!is_array($decoded)) {
+                throw new \RuntimeException('Réponse invalide renvoyée par Google Gemini.');
             }
-            return $text;
+            return self::extractResponseText($decoded);
         }
 
         throw new \RuntimeException($lastError, $lastCode);
@@ -623,7 +701,6 @@ PROMPT;
                 CURLOPT_HTTPHEADER => ['x-goog-api-key: '.$apiKey],
             ]);
             @curl_exec($ch);
-            curl_close($ch);
         } catch (\Throwable) {
             // Best-effort cleanup only
         }

@@ -249,7 +249,7 @@ final class StudioEditorController extends AbstractController
             'localPythonAvailable' => $localAvailable,
             'engines' => array_values(array_unique($engines)),
             'models' => $geminiConfigured
-                ? ['gemini-2.5-flash', 'gemini-2.0-flash']
+                ? $this->gemini->resolveModels()
                 : ($localAvailable ? ['tiny', 'base', 'small', 'medium', 'large-v3'] : []),
         ]);
     }
@@ -278,7 +278,7 @@ final class StudioEditorController extends AbstractController
             ]);
         }
 
-        $rawKey = trim((string) ($body['apiKey'] ?? ''));
+        $rawKey = GeminiKaraokeService::sanitizeApiKey((string) ($body['apiKey'] ?? ''));
         if (!preg_match('/^[A-Za-z0-9._-]{20,180}$/', $rawKey)) {
             return new JsonResponse([
                 'error' => 'Format de clé API Google invalide (formats acceptés : AIza... ou AQ.Ab... sans espaces).',

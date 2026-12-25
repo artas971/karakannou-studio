@@ -228,6 +228,8 @@ final class StudioEditorIntegrationTest extends WebTestCase
         self::assertSame('gemini', $status['provider']);
         self::assertSame('aistudio', $status['geminiKeyKind']);
         self::assertSame('AIzaS••••ABCD', $status['geminiMasked']);
+        self::assertSame('gemini-3.8-flash', $status['models'][0] ?? null);
+        self::assertNotContains('gemini-2.0-flash', $status['models']);
 
         // Saves valid Vertex AI Express Mode key (AQ.Ab...) and detects kind=vertex
         $vertexKey = 'AQ.Ab8RNDemoTestKey1234567890ABCD';
@@ -252,6 +254,33 @@ final class StudioEditorIntegrationTest extends WebTestCase
             'HTTP_X_CSRF_TOKEN' => $csrf,
         ], json_encode(['clear' => true], JSON_THROW_ON_ERROR));
         self::assertResponseIsSuccessful();
+
+        // API key sanitization strips UTF-8 BOM, quotes, and .env assignment prefixes
+        self::assertSame(
+            'AIzaSyDemoTestKey1234567890ABCD',
+            GeminiKaraokeService::sanitizeApiKey("\xEF\xBB\xBFGEMINI_API_KEY=\"AIzaSyDemoTestKey1234567890ABCD\"\r\n"),
+        );
+
+        // Gemini 3.x generationConfig omits deprecated temperature and sets maxOutputTokens + thinkingLevel LOW
+        $genCfg = GeminiKaraokeService::buildGenerationConfig('gemini-3.8-flash');
+        self::assertSame('application/json', $genCfg['responseMimeType']);
+        self::assertSame(65536, $genCfg['maxOutputTokens']);
+        self::assertSame('LOW', $genCfg['thinkingConfig']['thinkingLevel'] ?? null);
+        self::assertArrayNotHasKey('temperature', $genCfg);
+
+        // Response extractor skips hidden thought parts and extracts the JSON payload
+        $extracted = GeminiKaraokeService::extractResponseText([
+            'candidates' => [[
+                'finishReason' => 'STOP',
+                'content' => [
+                    'parts' => [
+                        ['thought' => true, 'text' => 'Internal reasoning...'],
+                        ['text' => '{"language":"fr","lines":[]}'],
+                    ],
+                ],
+            ]],
+        ]);
+        self::assertSame('{"language":"fr","lines":[]}', $extracted);
 
         // MIME normalization maps Windows finfo aliases (audio/x-wav, audio/x-m4a) to Gemini-canonical types
         self::assertSame('audio/wav', GeminiKaraokeService::normalizeMimeType('audio/x-wav'));

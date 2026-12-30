@@ -65,18 +65,19 @@ jobs:
           if (-not (Test-Path $exe) -or -not (Test-Path $zip)) {
             throw "Release artifacts missing: $exe / $zip"
           }
-          $notes = @"
-## Nouveautés de KarakAnnou Studio $tag
-
-- **Correctif IA Google Gemini 3.8 Flash** : migration depuis les modèles Gemini 2.0 / 2.5 arrêtés par Google vers **gemini-3.8-flash** (avec repli automatique sur `gemini-3.6-flash` et `gemini-3.5-flash-lite`), résolvant l'erreur HTTP 404.
-- **Meilleure prise en charge des morceaux longs (jusqu’à 500 Mo / 2h)** : capacité de sortie augmentée à 65 536 tokens, gestion des réponses de réflexion Gemini 3.x, timeout étendu (6 min / PHP 600 s) et paroles de référence jusqu’à 30 000 caractères.
-- **Clé API simplifiée** : nettoyage automatique (guillemets, préfixe `GEMINI_API_KEY=`, BOM) et compatibilité **AI Studio (`AIza...`)** et **Vertex AI Express (`AQ.Ab...`)**.
-
-### Mise à jour / Installation rapide Windows (1 clic)
-1. Téléchargez **Installer-KarakAnnou-v$ver.exe** ci-dessous et double-cliquez dessus.
-2. Vos morceaux, vos identifiants et votre clé API sont **automatiquement conservés**.
-3. En cas de blocage antivirus, téléchargez l'archive de secours **KarakAnnou-v$ver-Portable.zip**, extrayez-la et double-cliquez sur `DEMARRER.cmd`.
-"@
+          $notesLines = @(
+            "## Nouveautés de KarakAnnou Studio $tag",
+            "",
+            "- **Correctif IA Google Gemini 3.8 Flash** : migration depuis les modèles Gemini 2.0 / 2.5 arrêtés par Google vers **gemini-3.8-flash** (avec repli automatique sur ``gemini-3.6-flash`` et ``gemini-3.5-flash-lite``), résolvant l'erreur HTTP 404.",
+            "- **Meilleure prise en charge des morceaux longs (jusqu'à 500 Mo / 2h)** : capacité de sortie augmentée à 65 536 tokens, gestion des réponses de réflexion Gemini 3.x, timeout étendu (6 min / PHP 600 s) et paroles de référence jusqu'à 30 000 caractères.",
+            "- **Clé API simplifiée** : nettoyage automatique (guillemets, préfixe ``GEMINI_API_KEY=``, BOM) et compatibilité **AI Studio (``AIza...``)** et **Vertex AI Express (``AQ.Ab...``)**.",
+            "",
+            "### Mise à jour / Installation rapide Windows (1 clic)",
+            "1. Téléchargez **Installer-KarakAnnou-v$ver.exe** ci-dessous et double-cliquez dessus.",
+            "2. Vos morceaux, vos identifiants et votre clé API sont **automatiquement conservés**.",
+            "3. En cas de blocage antivirus, téléchargez l'archive de secours **KarakAnnou-v$ver-Portable.zip**, extrayez-la et double-cliquez sur ``DEMARRER.cmd``."
+          )
+          $notes = ($notesLines -join "`n")
           $notesFile = Join-Path $env:TEMP 'release-notes.md'
           [System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding($false)))
 

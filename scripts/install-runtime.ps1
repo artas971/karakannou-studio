@@ -1,4 +1,4 @@
-﻿param([switch]$Force)
+param([switch]$Force)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimePath = Join-Path $projectRoot 'tools/php'
@@ -34,7 +34,7 @@ $certificateFile = $certificatePath.Replace('\', '/')
 engine=On
 short_open_tag=Off
 expose_php=Off
-max_execution_time=300
+max_execution_time=600
 memory_limit=1024M
 error_reporting=E_ALL
 display_errors=Off

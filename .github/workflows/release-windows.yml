@@ -1,0 +1,89 @@
+name: Build Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.4.0)'
+        required: true
+        default: 'v1.4.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and version
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          $ver = $tag -replace '^v', ''
+          $shortVer = $ver -replace '^(\d+\.\d+)\.0$', '$1'
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_VERSION=$shortVer" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Tag=$tag Version=$shortVer"
+
+      - name: Install portable PHP 8.5 runtime, Composer dependencies & demo tracks
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\INSTALLER.ps1
+
+      - name: Run PHPUnit test suite
+        shell: powershell
+        run: |
+          Push-Location karakanou-studio
+          try {
+            & ..\tools\php\php.exe vendor/bin/phpunit
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Build Portable ZIP and Windows .exe Installer
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version "$env:RELEASE_VERSION"
+          Get-ChildItem dist\
+
+      - name: Publish GitHub Release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $ver = $env:RELEASE_VERSION
+          $exe = "dist/Installer-KarakAnnou-v$ver.exe"
+          $zip = "dist/KarakAnnou-v$ver-Portable.zip"
+          if (-not (Test-Path $exe) -or -not (Test-Path $zip)) {
+            throw "Release artifacts missing: $exe / $zip"
+          }
+          $notes = @"
+## Nouveautés de KarakAnnou Studio $tag
+
+- **Correctif IA Google Gemini 3.8 Flash** : migration depuis les modèles Gemini 2.0 / 2.5 arrêtés par Google vers **gemini-3.8-flash** (avec repli automatique sur `gemini-3.6-flash` et `gemini-3.5-flash-lite`), résolvant l'erreur HTTP 404.
+- **Meilleure prise en charge des morceaux longs (jusqu’à 500 Mo / 2h)** : capacité de sortie augmentée à 65 536 tokens, gestion des réponses de réflexion Gemini 3.x, timeout étendu (6 min / PHP 600 s) et paroles de référence jusqu’à 30 000 caractères.
+- **Clé API simplifiée** : nettoyage automatique (guillemets, préfixe `GEMINI_API_KEY=`, BOM) et compatibilité **AI Studio (`AIza...`)** et **Vertex AI Express (`AQ.Ab...`)**.
+
+### Mise à jour / Installation rapide Windows (1 clic)
+1. Téléchargez **Installer-KarakAnnou-v$ver.exe** ci-dessous et double-cliquez dessus.
+2. Vos morceaux, vos identifiants et votre clé API sont **automatiquement conservés**.
+3. En cas de blocage antivirus, téléchargez l'archive de secours **KarakAnnou-v$ver-Portable.zip**, extrayez-la et double-cliquez sur `DEMARRER.cmd`.
+"@
+          $notesFile = Join-Path $env:TEMP 'release-notes.md'
+          [System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding($false)))
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag --title "KarakAnnou Studio $tag — IA Gemini 3.8 Flash + Morceaux longs 500 Mo" --notes-file $notesFile
+            gh release upload $tag $exe $zip --clobber
+          } else {
+            gh release create $tag $exe $zip --title "KarakAnnou Studio $tag — IA Gemini 3.8 Flash + Morceaux longs 500 Mo" --notes-file $notesFile --latest
+          }
